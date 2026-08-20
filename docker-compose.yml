@@ -1,0 +1,24 @@
+name: brf-portalen
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: brf-portalen-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brf_portalen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brf_portalen_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-brf_portalen}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - brf_portalen_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-brf_portalen}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  brf_portalen_pgdata:
+    name: brf_portalen_pgdata

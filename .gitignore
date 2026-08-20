@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+
+# Next.js
+frontend/.next/
+frontend/out/
+
+# NestJS
+backend/dist/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Certificates / private keys
+*.pfx
+*.p12
+*.pem
+*.key
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Prisma
+backend/prisma/dev.db
+
+# Local document storage (dev)
+backend/storage/
+
+# BRF-import-körningar (lokala rapporter, kan innehålla dataurdrag)
+backend/import-logs/
+
+# Bolagsverket-pilotkörningar (BRF-004D, kan innehålla dataurdrag)
+backend/bolagsverket-pilot-logs/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+
+# Dev-launcher runtime-state (lokala PID:er, ska aldrig delas mellan maskiner)
+.runtime/
+
+# Claude Code local state
+.claude/
+
+# Keep environment example files tracked
+!frontend/.env.local.example
+
+# Local pilot/result logs
+backend/sbc-provider-pilot-logs/
+backend/website-coverage-pilot-logs/
+backend/website-document-discovery-pilot-logs/
