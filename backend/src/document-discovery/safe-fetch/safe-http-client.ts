@@ -6,6 +6,11 @@ import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { isForbiddenIp } from './ip-guard';
 import {
+  noteRedirectFollowed,
+  noteRequestAttempted,
+  noteRequestCompleted,
+} from './request-accounting';
+import {
   assertAllowedUrlShape,
   parseAllowedUrl,
   ForbiddenUrlError,
@@ -78,6 +83,19 @@ export interface SafeFetchOptions {
   maxBytes?: number;
   /** T.ex. ['application/pdf'] eller ['text/html']. Utelämnas = ingen kontroll. */
   allowedContentTypePrefixes?: string[];
+  /**
+   * BRF-067: när ett svar visar sig INTE vara text/* (t.ex. en CMS-
+   * nedladdningslänk som svarar med application/pdf/octet-stream trots att
+   * den köades som en vanlig sida att följa, inte en avsedd nedladdning),
+   * behöver anroparen ofta bara headers plus några enstaka bytes
+   * (Content-Disposition/magic bytes) - inte hela filen. Sätts detta värde
+   * avbryts strömmen tidigt efter så många bytes istället för att fortsätta
+   * buffra upp till `maxBytes` - annars kastas TOO_LARGE i onödan för en
+   * legitimt stor PDF som anroparen aldrig ens behövde ladda ner fullt ut.
+   * Påverkar ENDAST svar vars Content-Type inte börjar med "text/" - en
+   * riktig HTML-sida läses som vanligt upp till `maxBytes`.
+   */
+  nonTextBodyPeekBytes?: number;
   /**
    * ENDAST för integrationstester mot en lokal http.createServer(). Har
    * bara effekt när NODE_ENV=test - kan aldrig aktiveras av yttre indata
@@ -288,6 +306,41 @@ function drainAndDiscard(stream: http.IncomingMessage): void {
   stream.destroy();
 }
 
+// BRF-067: läser ENDAST de första `peekBytes` av strömmen och avslutar den
+// sedan - till skillnad från readBodyWithLimit() kastas ALDRIG TOO_LARGE
+// (anroparen har uttryckligen sagt att den inte vill/behöver ha mer än
+// detta lilla utdrag, se `nonTextBodyPeekBytes` ovan).
+function readBodyPeek(
+  stream: http.IncomingMessage,
+  peekBytes: number,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      stream.destroy();
+      resolve(Buffer.concat(chunks).subarray(0, peekBytes));
+    };
+
+    stream.on('data', (chunk: Buffer) => {
+      chunks.push(chunk);
+      total += chunk.length;
+      if (total >= peekBytes) finish();
+    });
+    stream.on('end', finish);
+    stream.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  });
+}
+
 /**
  * SSRF-säker HTTP-klient för dokumentupptäckt (BRF-004). Validerar schema,
  * värdnamn och samtliga upplösta IP-adresser innan anslutning, pinnar
@@ -335,23 +388,30 @@ export class SafeHttpClient {
       }
       const resolved = await resolveValidatedAddress(currentUrl, allowLoopback);
 
+      // BRF-112: exakt räkning av sända requests (AsyncLocalStorage-scope,
+      // se request-accounting.ts). Räknas FÖRE sändning så att ett timeout
+      // efter påbörjad förfrågan också räknas - det var ett verkligt anrop.
+      noteRequestAttempted(currentUrl.hostname);
       const { statusCode, headers, stream } = await performRequest(
         currentUrl,
         resolved.address,
         { timeoutMs, userAgent: DISCOVERY_USER_AGENT, method },
       );
+      noteRequestCompleted();
 
       if (statusCode >= 300 && statusCode < 400 && headers.location) {
         drainAndDiscard(stream);
+        noteRedirectFollowed();
         currentUrl = new URL(headers.location, currentUrl);
         continue;
       }
+
+      const contentType = String(headers['content-type'] ?? '').toLowerCase();
 
       if (
         options.allowedContentTypePrefixes &&
         options.allowedContentTypePrefixes.length > 0
       ) {
-        const contentType = String(headers['content-type'] ?? '').toLowerCase();
         const matches = options.allowedContentTypePrefixes.some((prefix) =>
           contentType.startsWith(prefix),
         );
@@ -376,7 +436,11 @@ export class SafeHttpClient {
         );
       }
 
-      const body = await readBodyWithLimit(stream, maxBytes);
+      const body =
+        options.nonTextBodyPeekBytes !== undefined &&
+        !contentType.startsWith('text/')
+          ? await readBodyPeek(stream, options.nonTextBodyPeekBytes)
+          : await readBodyWithLimit(stream, maxBytes);
       return {
         finalUrl: currentUrl.toString(),
         statusCode,

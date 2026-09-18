@@ -22,6 +22,11 @@ import { parsePageContent } from './page-content-parser';
 import { createWebCrawlSource } from './provenance/external-source-source';
 import { findConnectorForUrl } from './connectors/connector-registry';
 import {
+  DIRECTORY_REJECT_REASON,
+  isKnownDirectoryHost,
+} from '../search-discovery/result-classification';
+import { isSameWebsite } from '../search-discovery/website-url-identity';
+import {
   DiscoveryMethod,
   ExternalSourceCandidateStatus,
   ExternalSourceKind,
@@ -53,6 +58,7 @@ function toCandidateResponse(candidate: CandidateWithDetails) {
     domain: candidate.domain,
     kind: candidate.kind,
     title: candidate.title,
+    notes: candidate.notes,
     discoveredAt: candidate.discoveredAt,
     discoveryMethod: candidate.discoveryMethod,
     status: candidate.status,
@@ -261,7 +267,20 @@ export class ExternalSourcesService {
 
   async addManualCandidate(
     brfId: string,
-    input: { url: string; kind: ExternalSourceKind; title?: string },
+    input: {
+      url: string;
+      kind: ExternalSourceKind;
+      title?: string;
+      /**
+       * BRF-024D: SearchDiscoveryService återanvänder denna metod för
+       * sökbaserad kandidatgenerering istället för en parallell
+       * skrivväg - `discoveryMethod: SEARCH` och `notes` (frågeprovenance)
+       * är de enda extra parametrarna som krävs. Default MANUAL/undefined
+       * bevarar exakt tidigare beteende för alla befintliga anropare.
+       */
+      discoveryMethod?: DiscoveryMethod;
+      notes?: string;
+    },
   ): Promise<ExternalSourceCandidateResponse> {
     const brf = await this.prisma.brf.findUnique({
       where: { id: brfId },
@@ -275,8 +294,9 @@ export class ExternalSourcesService {
       brf,
       input.url,
       input.kind,
-      DiscoveryMethod.MANUAL,
+      input.discoveryMethod ?? DiscoveryMethod.MANUAL,
       input.title,
+      input.notes,
     );
     return this.findOne(candidate.id);
   }
@@ -557,6 +577,7 @@ export class ExternalSourcesService {
     kind: ExternalSourceKind,
     discoveryMethod: DiscoveryMethod,
     title?: string,
+    notes?: string,
   ) {
     let domain: string;
     try {
@@ -568,10 +589,43 @@ export class ExternalSourcesService {
     const check = await this.fetchAndCheckIdentity(brf, url, kind);
     const resolvedTitle = title ?? check.title;
 
+    // BRF-072A DEL 15: en NY BRF_WEBSITE-kandidat ska ALDRIG landa som ett
+    // vanligt "väntar på granskning"-ärende när den redan strukturellt inte
+    // kan/behöver ett mänskligt beslut - annars återskapas exakt det
+    // problem denna sprint städar bort (DEL 3/10) vid nästa körning. Gäller
+    // UTESLUTANDE `create`-grenen (en redan existerande, kanske redan
+    // mänskligt hanterad rad rörs ALDRIG om här - se kommentaren nedan om
+    // att status normalt ägs av granskning/crawl).
+    let initialStatus: ExternalSourceCandidateStatus | undefined;
+    let initialNotes = notes;
+    if (kind === ExternalSourceKind.BRF_WEBSITE) {
+      let hostname: string | null = null;
+      try {
+        hostname = new URL(url).hostname.toLowerCase();
+      } catch {
+        hostname = null;
+      }
+      const directory = !!hostname && isKnownDirectoryHost(hostname);
+      const sameAsCurrent = !directory && isSameWebsite(url, brf.website);
+      if (directory) {
+        initialStatus = ExternalSourceCandidateStatus.REJECTED;
+        initialNotes = notes
+          ? `${notes} | ${DIRECTORY_REJECT_REASON}`
+          : DIRECTORY_REJECT_REASON;
+      } else if (sameAsCurrent) {
+        initialStatus = ExternalSourceCandidateStatus.SAME_AS_CURRENT;
+        const reason =
+          'Automatiskt klassificerad (website-review, BRF-072A): kandidatens URL motsvarar redan Brf.website.';
+        initialNotes = notes ? `${notes} | ${reason}` : reason;
+      }
+    }
+
     // Idempotent per (brfId, url) - samma mönster som DocumentCandidate:
-    // discovery-ägda fält (title/domain/identityConfidence) uppdateras varje
-    // körning, men status/reviewedAt/reviewedById/lastCrawledAt/crawlError
-    // ägs uteslutande av granskning/crawl och rörs ALDRIG här.
+    // discovery-ägda fält (title/domain/identityConfidence/notes) uppdateras
+    // varje körning, men status/reviewedAt/reviewedById/lastCrawledAt/
+    // crawlError ägs annars uteslutande av granskning/crawl och rörs ALDRIG
+    // här - `initialStatus` ovan är det EXPLICITA, avsiktliga undantaget,
+    // och gäller ENDAST vid en genuint NY rad (`create`), aldrig `update`.
     const candidate = await this.prisma.externalSourceCandidate.upsert({
       where: { brfId_url: { brfId: brf.id, url } },
       create: {
@@ -581,12 +635,15 @@ export class ExternalSourcesService {
         kind,
         title: resolvedTitle,
         discoveryMethod,
+        notes: initialNotes,
         identityConfidence: check.identityConfidence,
+        ...(initialStatus ? { status: initialStatus } : {}),
       },
       update: {
         discoveredAt: new Date(),
         domain,
         title: resolvedTitle ?? null,
+        ...(notes !== undefined ? { notes } : {}),
         identityConfidence: check.identityConfidence,
       },
     });

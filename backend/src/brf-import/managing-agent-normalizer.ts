@@ -19,7 +19,22 @@ export interface ManagingAgentCandidate {
   status: ManagingAgentCandidateStatus;
 }
 
-export const CANONICAL_MANAGING_AGENTS = ['HSB', 'Riksbyggen', 'SBC'] as const;
+// BRF-042 DEL 2: Nabo och Bredablick Förvaltning i Sverige AB tillagda som
+// kanoniska namn efter att båda visat sig vara verkliga, återkommande
+// förvaltare i årsredovisningsextraktionen (BRF-041A/041B) men saknade en
+// egen `ManagingAgent`-masterdatarad. Ingen befintlig TYP-kolumnrad har
+// idag något av dessa värden (TYP är historiskt HSB/Riksbyggen/SBC/Övriga)
+// - tillägget är framåtsyftande, harmlöst om TYP aldrig innehåller dem,
+// men gör att en FRAMTIDA Excel-import med TYP="Nabo" eller
+// TYP="Bredablick Förvaltning i Sverige AB" löses direkt istället för att
+// falla igenom till "Övriga"/co-address-tolkningen.
+export const CANONICAL_MANAGING_AGENTS = [
+  'HSB',
+  'Riksbyggen',
+  'SBC',
+  'Nabo',
+  'Bredablick Förvaltning i Sverige AB',
+] as const;
 
 const LEGAL_ENTITY_SUFFIX =
   /\b(AB|HB|KB|Fastighetsförvaltning|Förvaltning|Fastigheter)\b/i;

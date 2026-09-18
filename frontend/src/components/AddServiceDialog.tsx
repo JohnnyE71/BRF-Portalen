@@ -32,17 +32,28 @@ interface Props {
 /** Tri-state: null = okänt (BRF-006 krav #7 - "gruppavtal ja/nej/okänt"). */
 type GroupAgreementChoice = "unknown" | "yes" | "no";
 
+function triStateToBoolean(choice: GroupAgreementChoice): boolean | undefined {
+  return choice === "unknown" ? undefined : choice === "yes";
+}
+
 export function AddServiceDialog({ agreementId, agreementStartDate, onClose, onSaved }: Props) {
   const [serviceType, setServiceType] = useState<ServiceType>("BROADBAND");
   const [supplierName, setSupplierName] = useState("");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [validFrom, setValidFrom] = useState(agreementStartDate?.slice(0, 10) ?? "");
+  const [validTo, setValidTo] = useState("");
   const [groupAgreement, setGroupAgreement] = useState<GroupAgreementChoice>("unknown");
+  const [includedInFee, setIncludedInFee] = useState<GroupAgreementChoice>("unknown");
 
   const [speedDownMbps, setSpeedDownMbps] = useState("");
   const [speedUpMbps, setSpeedUpMbps] = useState("");
   const [tvPackageName, setTvPackageName] = useState("");
   const [tvBoxCount, setTvBoxCount] = useState("");
+  // BRF-025A DEL 10/18: endast relevanta för BROADBAND.
+  const [fiberToProperty, setFiberToProperty] = useState<GroupAgreementChoice>("unknown");
+  const [openNetwork, setOpenNetwork] = useState<GroupAgreementChoice>("unknown");
+  const [networkOwnerName, setNetworkOwnerName] = useState("");
+  const [communicationsOperatorName, setCommunicationsOperatorName] = useState("");
   const [notes, setNotes] = useState("");
 
   const [priceAmount, setPriceAmount] = useState("");
@@ -68,18 +79,45 @@ export function AddServiceDialog({ agreementId, agreementStartDate, onClose, onS
         const supplier = await createSupplier(supplierName.trim());
         supplierId = supplier.id;
       }
+      let networkOwnerId: string | undefined;
+      if (serviceType === "BROADBAND" && networkOwnerName.trim()) {
+        const supplier = await createSupplier(networkOwnerName.trim());
+        networkOwnerId = supplier.id;
+      }
+      let communicationsOperatorId: string | undefined;
+      if (serviceType === "BROADBAND" && communicationsOperatorName.trim()) {
+        const supplier = await createSupplier(communicationsOperatorName.trim());
+        communicationsOperatorId = supplier.id;
+      }
+
+      const anyManualFieldSet =
+        supplierId ||
+        speedDownMbps ||
+        tvPackageName ||
+        groupAgreement !== "unknown" ||
+        includedInFee !== "unknown" ||
+        fiberToProperty !== "unknown" ||
+        openNetwork !== "unknown" ||
+        networkOwnerId ||
+        communicationsOperatorId;
 
       const agreement = await createAgreementService(agreementId, {
         serviceType,
         supplierId,
         validFrom: validFrom || undefined,
-        groupAgreement: groupAgreement === "unknown" ? undefined : groupAgreement === "yes",
+        validTo: validTo || undefined,
+        groupAgreement: triStateToBoolean(groupAgreement),
+        includedInFee: triStateToBoolean(includedInFee),
+        fiberToProperty: serviceType === "BROADBAND" ? triStateToBoolean(fiberToProperty) : undefined,
+        openNetwork: serviceType === "BROADBAND" ? triStateToBoolean(openNetwork) : undefined,
+        networkOwnerId: serviceType === "BROADBAND" ? networkOwnerId : undefined,
+        communicationsOperatorId: serviceType === "BROADBAND" ? communicationsOperatorId : undefined,
         speedDownMbps: speedDownMbps ? Number(speedDownMbps) : undefined,
         speedUpMbps: speedUpMbps ? Number(speedUpMbps) : undefined,
         tvPackageName: tvPackageName.trim() || undefined,
         tvBoxCount: tvBoxCount ? Number(tvBoxCount) : undefined,
         notes: notes.trim() || undefined,
-        source: supplierId || speedDownMbps || tvPackageName || groupAgreement !== "unknown" ? { dataQuality: priceDataQuality } : undefined,
+        source: anyManualFieldSet ? { dataQuality: priceDataQuality } : undefined,
         price: priceAmount
           ? { amount: Number(priceAmount), unit: priceUnit, dataQuality: priceDataQuality }
           : undefined,
@@ -130,22 +168,72 @@ export function AddServiceDialog({ agreementId, agreementStartDate, onClose, onS
             <p className="mt-1 text-xs text-slate-400">Ny leverantör skapas automatiskt om namnet inte redan finns.</p>
           </div>
 
-          <div>
-            <label className={labelClass}>Startdatum</label>
-            <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className={inputClass} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Avtalsstart</label>
+              <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Avtalsslut</label>
+              <input type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} className={inputClass} />
+            </div>
           </div>
 
           {serviceType === "BROADBAND" && (
-            <div className="grid grid-cols-2 gap-3">
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Hastighet ned (Mbit/s)</label>
+                  <input type="number" min={0} value={speedDownMbps} onChange={(e) => setSpeedDownMbps(e.target.value)} className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Hastighet upp (Mbit/s)</label>
+                  <input type="number" min={0} value={speedUpMbps} onChange={(e) => setSpeedUpMbps(e.target.value)} className={inputClass} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Fiber till fastigheten</label>
+                  <select value={fiberToProperty} onChange={(e) => setFiberToProperty(e.target.value as GroupAgreementChoice)} className={inputClass}>
+                    <option value="unknown">Okänt</option>
+                    <option value="yes">Ja</option>
+                    <option value="no">Nej</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Öppet nät</label>
+                  <select value={openNetwork} onChange={(e) => setOpenNetwork(e.target.value as GroupAgreementChoice)} className={inputClass}>
+                    <option value="unknown">Okänt</option>
+                    <option value="yes">Ja</option>
+                    <option value="no">Nej</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label className={labelClass}>Hastighet ned (Mbit/s)</label>
-                <input type="number" min={0} value={speedDownMbps} onChange={(e) => setSpeedDownMbps(e.target.value)} className={inputClass} />
+                <label className={labelClass}>Nätägare</label>
+                <input
+                  list="supplier-options"
+                  type="text"
+                  value={networkOwnerName}
+                  onChange={(e) => setNetworkOwnerName(e.target.value)}
+                  placeholder="T.ex. Zitius"
+                  className={inputClass}
+                />
               </div>
               <div>
-                <label className={labelClass}>Hastighet upp (Mbit/s)</label>
-                <input type="number" min={0} value={speedUpMbps} onChange={(e) => setSpeedUpMbps(e.target.value)} className={inputClass} />
+                <label className={labelClass}>Kommunikationsoperatör</label>
+                <input
+                  list="supplier-options"
+                  type="text"
+                  value={communicationsOperatorName}
+                  onChange={(e) => setCommunicationsOperatorName(e.target.value)}
+                  placeholder="T.ex. iTUX"
+                  className={inputClass}
+                />
               </div>
-            </div>
+            </>
           )}
 
           {serviceType === "TV" && (
@@ -161,13 +249,23 @@ export function AddServiceDialog({ agreementId, agreementStartDate, onClose, onS
             </div>
           )}
 
-          <div>
-            <label className={labelClass}>Gruppavtal</label>
-            <select value={groupAgreement} onChange={(e) => setGroupAgreement(e.target.value as GroupAgreementChoice)} className={inputClass}>
-              <option value="unknown">Okänt</option>
-              <option value="yes">Ja</option>
-              <option value="no">Nej</option>
-            </select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Gruppavtal</label>
+              <select value={groupAgreement} onChange={(e) => setGroupAgreement(e.target.value as GroupAgreementChoice)} className={inputClass}>
+                <option value="unknown">Okänt</option>
+                <option value="yes">Ja</option>
+                <option value="no">Nej</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelClass}>Ingår i avgiften</label>
+              <select value={includedInFee} onChange={(e) => setIncludedInFee(e.target.value as GroupAgreementChoice)} className={inputClass}>
+                <option value="unknown">Okänt</option>
+                <option value="yes">Ja</option>
+                <option value="no">Nej</option>
+              </select>
+            </div>
           </div>
 
           <div>

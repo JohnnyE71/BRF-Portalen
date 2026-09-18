@@ -309,11 +309,11 @@ export default function StatisticsPage() {
   );
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl px-8 py-8 text-sm text-slate-500">Laddar statistik…</div>;
+    return <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8 text-sm text-slate-500">Laddar statistik…</div>;
   }
   if (error) {
     return (
-      <div className="mx-auto max-w-7xl px-8 py-8">
+      <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
         <p className="text-sm text-red-600">{error}</p>
       </div>
     );
@@ -325,7 +325,7 @@ export default function StatisticsPage() {
   }));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Statistik</h1>

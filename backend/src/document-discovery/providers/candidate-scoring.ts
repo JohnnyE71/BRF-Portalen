@@ -126,13 +126,47 @@ export function containsAnnualReportKeyword(text: string): boolean {
   return ANNUAL_REPORT_KEYWORDS.some((keyword) => lower.includes(keyword));
 }
 
+// BRF-026A DEL 13: MEDVETET separat från ANNUAL_REPORT_KEYWORDS - en
+// årsredovisning innehåller praktiskt taget ALLTID en
+// "Förvaltningsberättelse"-rubrik som en av sina egna sektioner. Denna lista
+// får ALDRIG kollas FÖRE (eller oberoende av) ANNUAL_REPORT_KEYWORDS - se
+// `containsManagementReportKeyword()`s egen kommentar och
+// `detectDocumentType()` nedan, där ordningen är den faktiska säkerhets-
+// spärren mot att en hel årsredovisning felaktigt dubbelklassificeras som
+// en separat MANAGEMENT_REPORT.
+const MANAGEMENT_REPORT_KEYWORDS = [
+  'förvaltningsberättelse',
+  'forvaltningsberattelse',
+  'förvaltningsber',
+  'forvaltningsber',
+];
+
+/**
+ * DEL 13: sant ENDAST för texter som INTE redan innehåller ett
+ * årsredovisnings-nyckelord - se `detectDocumentType()`. Anropas ALDRIG
+ * fristående för att avgöra "är detta en förvaltningsberättelse" utan att
+ * FÖRST ha uteslutit årsredovisning - en isolerad sant/falskt-kontroll här
+ * räcker INTE för korrekt klassificering.
+ */
+export function containsManagementReportKeyword(text: string): boolean {
+  const lower = text.toLowerCase();
+  return MANAGEMENT_REPORT_KEYWORDS.some((keyword) => lower.includes(keyword));
+}
+
 /**
  * Exporterad (utöver `scoreCandidate`) så andra providers med redan
  * strukturerad metadata (t.ex. SBC:s mapp-/filnamn - se sbc-website.provider.ts)
  * kan återanvända SAMMA nyckelordslogik istället för en parallell kopia.
  */
 export function detectDocumentType(text: string): DocumentType | undefined {
+  // DEL 13: ANNUAL_REPORT kollas ALLTID FÖRST och vinner alltid vid en
+  // konflikt - en text som innehåller BÅDA "årsredovisning" och
+  // "förvaltningsberättelse" (t.ex. filnamnet "Årsredovisning med
+  // förvaltningsberättelse 2025.pdf") är en årsredovisning, ALDRIG en
+  // separat förvaltningsberättelse.
   if (containsAnnualReportKeyword(text)) return DocumentType.ANNUAL_REPORT;
+  if (containsManagementReportKeyword(text))
+    return DocumentType.MANAGEMENT_REPORT;
   const lower = text.toLowerCase();
   if (/stadg(a|ar)/.test(lower)) return DocumentType.BYLAWS;
   if (/ekonomisk.?plan/.test(lower)) return DocumentType.ECONOMIC_PLAN;
@@ -196,6 +230,58 @@ export function detectFineDocumentCategory(text: string): string | undefined {
 
 const GENERIC_FILENAME_PATTERN =
   /^(dokument|fil|file|document|blankett)\d*\.pdf$/i;
+
+/**
+ * BRF-140 STEG 7: generellt, källoberoende kandidatfilter för en landnings-
+ * sidas länkar - avgör ENDAST om en länk är värd att HTTP-verifieras som en
+ * möjlig dokumentresurs, ALDRIG om den faktiskt ÄR ett dokument (det avgörs
+ * alltid av den efterföljande Content-Type-/magic-bytes-kontrollen, se
+ * document-resource-verification.ts). Härrör från BRF-139/BRF-140: en
+ * extensionless dokument-URL (t.ex. "/Fil/{id}", "/download/{id}") saknar
+ * den `.pdf`-filändelse den befintliga kandidatlänksdetekteringen krävde -
+ * ett mönster som visade sig vara generellt (flera vanliga varianter), inte
+ * specifikt för en enskild källa. Ingen hårdkodad domän/sökväg.
+ */
+const GENERIC_DOCUMENT_LINK_SUBSTRINGS = [
+  'dokument',
+  'document',
+  'download',
+  'ladda ner',
+  'ladda ned',
+  'attachment',
+  'bilaga',
+  'stadg', // stadga/stadgar/stadgeändring
+  'energideklaration',
+  'ekonomisk plan',
+  'ekonomiskplan',
+];
+
+// Korta/riskabla token som lätt kan matcha av misstag som en substräng inuti
+// ett annat, orelaterat ord (t.ex. "fil" i "profil"/"familj"/"film") - kräver
+// därför en ordgräns, till skillnad från listan ovan.
+const GENERIC_DOCUMENT_LINK_WORDS = ['fil', 'file'];
+
+function containsWholeWord(haystackText: string, word: string): boolean {
+  return new RegExp(`\\b${word}\\b`, 'i').test(haystackText);
+}
+
+/**
+ * Avgör om en länks text/filnamn/sökväg GENERELLT ser ut som en dokumentlänk
+ * - inklusive redan kända årsredovisnings-/förvaltningsberättelse-nyckelord
+ * (containsAnnualReportKeyword/containsManagementReportKeyword, ingen
+ * parallell kopia). Detta är ENDAST en kandidatsignal - en positiv träff gör
+ * bara URL:en värd en HTTP-verifiering, aldrig ett antagande om dess typ.
+ */
+export function looksLikeDocumentLinkText(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (containsAnnualReportKeyword(lower)) return true;
+  if (containsManagementReportKeyword(lower)) return true;
+  if (GENERIC_DOCUMENT_LINK_SUBSTRINGS.some((k) => lower.includes(k)))
+    return true;
+  if (GENERIC_DOCUMENT_LINK_WORDS.some((w) => containsWholeWord(lower, w)))
+    return true;
+  return false;
+}
 
 export function scoreCandidate(input: ScoringInput): ScoringResult {
   let score = 0;

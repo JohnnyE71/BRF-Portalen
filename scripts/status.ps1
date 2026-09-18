@@ -4,12 +4,70 @@
 # visar exakt vad en start/stop-korning skulle ha gjort.
 # Kontrollerar aven (read-only, ror ingenting) Stadsnätsportalens portar for
 # isoleringsverifiering.
+#
+# BRF-INFRA-001 (2026-09-04): ny, kompakt sammanfattning lagst overst
+# (Backend/Frontend/Orphans) byggd pa samma Get-BrfPortalenProcessFamilies
+# som stop.ps1/start.ps1 nu anvander for sina faktiska beslut - "en
+# rakn are och en lista maste dela urvalslogik" (CLAUDE.md/BRF-072A).
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
 Import-Module "$PSScriptRoot\lib\ProcessIdentity.psm1" -Force
 
-Write-Host "=== Docker (brf-portalen) ===" -ForegroundColor Cyan
+function Get-BrfRelevantSnapshot {
+    # BRF-INFRA-001 SAKERHETSFIX - se identisk, fullstandig motivering i
+    # stop.ps1. status.ps1 dodar aldrig nagot sjalv, men exkluderar $PID av
+    # samma konsekvensskal - den egna korande processen ska aldrig visas
+    # som en falsk "orphan" i diagnostiken.
+    Get-CimInstance Win32_Process |
+        Where-Object {
+            $_.Name -in @('node.exe', 'cmd.exe', 'pwsh.exe', 'powershell.exe', 'npm.exe', 'npx.exe') `
+                -and $_.ProcessId -ne $PID
+        } |
+        Select-Object ProcessId, ParentProcessId, CommandLine, CreationDate
+}
+
+function Get-PortOwnerPid {
+    param([int]$Port)
+    $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($conn) { return [int]$conn.OwningProcess }
+    return -1
+}
+
+# --- Kompakt sammanfattning forst (DEL 22: "anvandaren ska snabbt kunna se") ---
+$snapshot = Get-BrfRelevantSnapshot
+$port4100Owner = Get-PortOwnerPid -Port 4100
+$port3100Owner = Get-PortOwnerPid -Port 3100
+$families = Get-BrfPortalenProcessFamilies -Snapshot $snapshot -Port3100OwnerPid $port3100Owner -Port4100OwnerPid $port4100Owner
+
+$backendFamily = $families | Where-Object { $_.PortRole -eq 'backend' } | Select-Object -First 1
+$frontendFamily = $families | Where-Object { $_.PortRole -eq 'frontend' } | Select-Object -First 1
+$orphans = @($families | Where-Object { $_.IsOrphan })
+
+function Get-ServiceStateLabel {
+    param($Family, [int]$Port)
+    if (-not $Family) { return @{ Label = "STOPPED"; Color = "DarkGray" } }
+    switch ($Family.Identity) {
+        'SAME_PROJECT' { return @{ Label = "HEALTHY (PID $($Family.RootProcessIds -join ','))"; Color = "Green" } }
+        'OTHER_PROJECT' { return @{ Label = "PORT_CONFLICT (annat projekt ager port $Port)"; Color = "Red" } }
+        default { return @{ Label = "PORT_CONFLICT (okand agare pa port $Port)"; Color = "Red" } }
+    }
+}
+
+$backendState = Get-ServiceStateLabel -Family $backendFamily -Port 4100
+$frontendState = Get-ServiceStateLabel -Family $frontendFamily -Port 3100
+
+Write-Host "=== BRF-Portalen: sammanfattning ===" -ForegroundColor Cyan
+Write-Host "Backend:  $($backendState.Label)" -ForegroundColor $backendState.Color
+Write-Host "Frontend: $($frontendState.Label)" -ForegroundColor $frontendState.Color
+Write-Host "Orphans:  $($orphans.Count)" -ForegroundColor $(if ($orphans.Count -gt 0) { "Yellow" } else { "Green" })
+if ($orphans.Count -gt 0) {
+    foreach ($o in $orphans) {
+        Write-Host "  - overgiven familj, rot-PID $($o.RootProcessIds -join ','), $($o.ProcessIds.Count) process(er) (kors bort automatiskt av nasta scripts\start.ps1)" -ForegroundColor Yellow
+    }
+}
+
+Write-Host "`n=== Docker (brf-portalen) ===" -ForegroundColor Cyan
 Push-Location $root
 docker compose ps
 Pop-Location
@@ -23,12 +81,12 @@ function Show-PortStatus {
         return
     }
 
-    $snapshot = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine
+    $snap = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine
     foreach ($c in $conns) {
-        $proc = $snapshot | Where-Object { $_.ProcessId -eq $c.OwningProcess } | Select-Object -First 1
+        $proc = $snap | Where-Object { $_.ProcessId -eq $c.OwningProcess } | Select-Object -First 1
         $identity = 'UNKNOWN'
         if ($proc) {
-            $ancestors = Get-AncestorCommandLines -StartProcessId $proc.ProcessId -Snapshot $snapshot
+            $ancestors = Get-AncestorCommandLines -StartProcessId $proc.ProcessId -Snapshot $snap
             $identity = Resolve-ProjectIdentity -CommandLine $proc.CommandLine -AncestorCommandLines $ancestors
         }
         $color = switch ($identity) {

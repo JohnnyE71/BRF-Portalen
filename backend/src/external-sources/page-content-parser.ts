@@ -152,3 +152,31 @@ export function splitIntoSentences(text: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+const CONTACT_FORM_URL_OR_TITLE_PATTERN = /kontakt/i;
+
+/**
+ * BRF-021C DEL 10: en sida räknas som ett "kontaktformulär" ENDAST om den
+ * BÅDE har ett faktiskt HTML `<form>`-element OCH sidans URL/titel
+ * uttryckligen signalerar att det är en kontaktsida - ett formulär utan
+ * kontaktsignal kan lika gärna vara ett nyhetsbrevs- eller sökformulär, och
+ * en kontaktsida utan `<form>` är bara vanlig kontaktinformation (redan
+ * täckt av e-post/telefon-extraktionen).
+ */
+export function looksLikeContactFormPage(
+  html: string,
+  url: string,
+  title: string | null,
+): boolean {
+  if (!/<form[\s>]/i.test(html)) return false;
+  let path = '';
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    // ogiltig URL - förlita oss bara på titeln nedan
+  }
+  return (
+    CONTACT_FORM_URL_OR_TITLE_PATTERN.test(path) ||
+    CONTACT_FORM_URL_OR_TITLE_PATTERN.test(title ?? '')
+  );
+}

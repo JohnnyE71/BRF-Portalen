@@ -161,6 +161,50 @@ describe('SafeHttpClient', () => {
     }
   });
 
+  it('BRF-067: nonTextBodyPeekBytes förhindrar TOO_LARGE för ett stort, icke-text/*-svar och läser bara ett litet utdrag', async () => {
+    // Simulerar det verkliga fallet (HSB Brf Lustgården): en riktig PDF på
+    // 5,5 MB - STÖRRE än den vanliga sid-maxBytes-gränsen (5 MB) som
+    // BrfWebsiteProvider annars använder för att läsa in en HTML-sida.
+    const bigBody = Buffer.concat([
+      Buffer.from('%PDF-1.4 '),
+      Buffer.alloc(6 * 1024 * 1024, 'x'),
+    ]);
+    const { server, baseUrl } = await startTestServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/pdf' });
+      res.end(bigBody);
+    });
+    try {
+      const result = await client.fetch(baseUrl, {
+        allowLoopbackForTests: true,
+        maxBytes: 5 * 1024 * 1024,
+        nonTextBodyPeekBytes: 64,
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.body.length).toBeLessThanOrEqual(64);
+      expect(result.body.toString('latin1').startsWith('%PDF-')).toBe(true);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it('BRF-067: nonTextBodyPeekBytes påverkar INTE en riktig text/html-sida - den läses fullt ut som vanligt', async () => {
+    const html = `<html><body>${'x'.repeat(1000)}</body></html>`;
+    const { server, baseUrl } = await startTestServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(html);
+    });
+    try {
+      const result = await client.fetch(baseUrl, {
+        allowLoopbackForTests: true,
+        maxBytes: 5 * 1024 * 1024,
+        nonTextBodyPeekBytes: 64,
+      });
+      expect(result.body.toString('utf-8')).toBe(html);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
   it('avvisar svaret med WRONG_CONTENT_TYPE när Content-Type inte matchar det förväntade', async () => {
     const { server, baseUrl } = await startTestServer((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });

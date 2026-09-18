@@ -78,6 +78,36 @@ export class BolagsverketHttpClient {
     });
   }
 
+  /**
+   * BRF-110: binärt svar (Bolagsverkets `GET /dokument/{dokumentId}` ger
+   * `application/zip`). Samma auth, rate limit, timeout och retry som
+   * JSON-vägen - bara svarskroppen läses annorlunda. Returnerar råa byte
+   * plus content-type så att anroparen kan verifiera filsignatur och typ
+   * (sprintkrav 37) i stället för att lita på metadata.
+   */
+  async getBinary(
+    path: string,
+    accept = 'application/zip',
+  ): Promise<{ bytes: Buffer; contentType: string | null; status: number }> {
+    const response = await this.requestRaw(path, {
+      method: 'GET',
+      headers: { Accept: accept },
+    });
+    try {
+      const ab = await response.arrayBuffer();
+      return {
+        bytes: Buffer.from(ab),
+        contentType: response.headers.get('content-type'),
+        status: response.status,
+      };
+    } catch {
+      throw new BolagsverketApiError(
+        'UNEXPECTED_RESPONSE',
+        `Kunde inte läsa binärt svar från Bolagsverket (${path}).`,
+      );
+    }
+  }
+
   private async request(
     path: string,
     init: {
@@ -86,6 +116,30 @@ export class BolagsverketHttpClient {
       headers?: Record<string, string>;
     },
   ): Promise<unknown> {
+    const response = await this.requestRaw(path, init);
+    try {
+      return await response.json();
+    } catch {
+      throw new BolagsverketApiError(
+        'UNEXPECTED_RESPONSE',
+        `Kunde inte tolka svaret från Bolagsverket (${path}) som JSON.`,
+      );
+    }
+  }
+
+  /**
+   * All statushantering (401-retry, 404, 400, 429/5xx-backoff) - returnerar
+   * ett OK-svar OLÄST så att JSON- och binärvägen kan dela exakt samma
+   * felbeteende (BRF-110: `getBinary()` byggdes utan att duplicera detta).
+   */
+  private async requestRaw(
+    path: string,
+    init: {
+      method: 'GET' | 'POST';
+      body?: string;
+      headers?: Record<string, string>;
+    },
+  ): Promise<Response> {
     let lastError: BolagsverketApiError | null = null;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -179,6 +233,18 @@ export class BolagsverketHttpClient {
         continue;
       }
 
+      if (response.status === 401 || response.status === 403) {
+        // BRF-110: behörighet är ett EGET utfall. Ett giltigt token bevisar
+        // inte produktåtkomst (jfr Lantmäteriet-noteringen i CLAUDE.md), och
+        // 403 på en dokumentoperation ska kunna särskiljas från ett
+        // serverfel av källkedjan (UNAUTHORIZED, inte ERROR).
+        throw new BolagsverketApiError(
+          'AUTH_FAILED',
+          `Bolagsverket nekade åtkomst (HTTP ${response.status}) för ${path}.`,
+          response.status,
+        );
+      }
+
       if (!response.ok) {
         throw new BolagsverketApiError(
           response.status === 429 ? 'RATE_LIMITED' : 'SERVER_ERROR',
@@ -187,14 +253,7 @@ export class BolagsverketHttpClient {
         );
       }
 
-      try {
-        return await response.json();
-      } catch {
-        throw new BolagsverketApiError(
-          'UNEXPECTED_RESPONSE',
-          `Kunde inte tolka svaret från Bolagsverket (${path}) som JSON.`,
-        );
-      }
+      return response;
     }
 
     throw (

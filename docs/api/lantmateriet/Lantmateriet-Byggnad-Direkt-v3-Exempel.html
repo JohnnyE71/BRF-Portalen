@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1">
+  <link rel="icon" href="/dokument/projects/byggnad-direkt/released/3.0/_scroll_external/other/1e6d68de3c9e/global.logo-api-v2-modificationdate-1370382264000-version-2">
+  <!-- Primary Meta Tags -->
+  <meta name="exp-export-timestamp" content="2026-06-08T09:51:27.509+0200">
+  <meta name="exp-page-id" content="2798356385">
+  <meta name="exp-page-title" content="Exempel">
+  <meta name="exp-page-version" content="1">
+  <meta name="exp-page-scroll-page-id" content="0e67a35415d77c2477b9d0b46157a3bb">
+  <meta name="exp-page-created" content="2026-06-08T09:50:18.529+0200">
+  <meta name="exp-page-last-modified" content="2026-06-08T09:50:18.529+0200">
+  <meta name="exp-page-labels" content="">
+  <meta name="exp-page-context-keys" content="">
+  <meta name="exp-space-key" content="BYGGNADDIR">
+  <meta name="exp-space-title" content="Byggnad Direkt">
+  <!-- Additional Meta Tags -->
+  <meta name="exp-document-id" content="2785284992">
+  <meta name="exp-document-title" content="Byggnad Direkt">
+  <meta name="exp-document-summary" content="">
+  <meta name="exp-version-status" content="">
+  <meta name="exp-version-id" content="d124e59178210f9cad8c8457bf0159db">
+  <meta name="exp-version-name" content="3.0">
+  <meta name="exp-version-description" content="Exporterad 2026-06-08">
+  <meta name="exp-version-date" content="">
+  <meta name="exp-variant-id" content="">
+  <meta name="exp-variant-name" content="">
+  <meta name="exp-variant-description" content="">
+  <meta name="exp-language-code" content="">
+  <meta name="exp-language-name" content="">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/app.css">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/image-dimensions.css">
+  <link href="/dokument/projects/byggnad-direkt/released/3.0/css/custom.css" id="theme-asset-custom-css" rel="stylesheet">
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/custom.js" id="theme-asset-custom-js"></script>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/search.js"></script>
+  <script id="search-worker" type="javascript/worker">
+    onmessage = function(event) {
+        // dispatch events to handling functions
+        var message = event.data;
+
+        if ((message.type === 'setup') && message.baseUrl) {
+            setup(message.baseUrl);
+        }
+
+        if (message.type === 'search-request') {
+            search(message.query);
+        }
+    }
+
+    var searchIndex;
+
+    function setup(baseUrl) {
+        importScripts(
+            baseUrl + 'js/lunr.js',
+            baseUrl + 'js/lunr-index.js',
+            baseUrl + 'js/lunr-data.js'
+        );
+        try {
+            // load lunr-extras if it exists, which contains language-specific files for languages other than english
+            importScripts(baseUrl + 'js/lunr-extras.js');
+        } catch (e) {}
+        searchIndex = lunr.Index.load(lunrIndex);
+    }
+
+    function search(query) {
+        var searchHits = searchIndex.search(query);
+        var results = searchHits.map(function (result) {
+            return lunrData.filter(function (d) {
+                return d.id === result.ref;
+            })[0]
+        });
+        postMessage({ type: 'search-results', results: results, query: query });
+    }
+</script>
+  <title>Exempel</title>
+  <meta name="generator" content="Scroll HTML Exporter / K15t GmbH">
+  <meta name="exp-content-hash" content="8d8eaa7e0cbc33deba4938a61ce895fe6a9829ebc310918589cb5cc86a6d00cf">
+  <link rel="stylesheet" href="/dokument/css/screen-local-optionals.css">
+  <link rel="stylesheet" href="/dokument/css/geotorget.css">
+  <link rel="stylesheet" href="/dokument/css/itm-joker.css">
+  <link rel="stylesheet" href="/dokument/css/dokuwiki.css">
+  <link rel="stylesheet" href="/dokument/css/prism.css">
+ </head>
+ <body id="Exempel-top" data-pageid="2798356385" data-confluence-editor-version="v1" data-confluence-deployment-type="DATACENTER">
+  <div class="exp-grid-container">
+   <main class="exp-content">
+    <article role="article">
+     <header>
+      <h1 class="article-heading scroll-h1 scroll-original-h1 scroll-relative-h1 scroll-custom-section-heading scroll-document-section-heading" role="heading" data-scroll-heading-rank="1" data-scroll-original-heading-rank="1" data-scroll-relative-heading-rank="1" id="no-src_generated-id-f8b00a98d991cb64c620965ea945d856daf40db1957f8cf57beda8dd47dbd6d1"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none"> Exempel </span></h1>
+     </header>
+     <section class="page" id="content" role="main">
+      <div id="main-content" class="wiki-content article-content js-tocBot-content">
+       <h2 id="id-(3.02)Exempel-Exempelpåsvarfrånprodukten" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel på svar från produkten</span></h2>
+       <p><span style="color:var(--ds-text,#172b4d);">Den här sidan innehåller två exempel på hur svar från direktåtkomstprodukten kan se ut: ett i XML-format och ett i JSON-format. Observera att innehållet i svaren är automatgenererade exempel som följer respektive schema, men som inte alltid är representativa för det faktiska innehållet i produkten.</span></p>
+       <h2 id="id-(3.02)Exempel-XML" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">XML</span></h2>
+       <p>Exempel på svar om önskat format är XML: <a class=" scroll-attachment-link" data-scroll-attachment-filename="byggnad-direkt-3.0.2.xml" href="/dokument/projects/byggnad-direkt/released/3.0/_scroll_external/attachments/09025bcde7fa/byggnad-direkt-3-0-2.xml" download="byggnad-direkt-3.0.2.xml">byggnad-direkt-3.0.xml</a></p>
+       <div class="code-redet">
+        <div class="code-lang">Svar XML</div>
+        <pre class="line-numbers language-xml"><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;&lt;ByggnadResponse xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:lmfault="http://namespace.lantmateriet.se/distribution/produkter/fault/v1" xmlns:gml="http://www.opengis.net/gml/3.2" gml:id="response"&gt;
+    &lt;gml:boundedBy&gt;
+        &lt;gml:Envelope srsName="urn:ogc:def:crs:EPSG::3006"&gt;
+            &lt;gml:lowerCorner&gt;22.5 22.5&lt;/gml:lowerCorner&gt;
+            &lt;gml:upperCorner&gt;39.0 39.0&lt;/gml:upperCorner&gt;
+        &lt;/gml:Envelope&gt;
+    &lt;/gml:boundedBy&gt;
+    &lt;ByggnadMember&gt;
+        &lt;Byggnad gml:id="ID_39722cbb-f8b9-404b-a045-c5e6175f1001"&gt;
+            &lt;gml:boundedBy&gt;
+                &lt;gml:Envelope srsName="urn:ogc:def:crs:EPSG::3006"&gt;
+                    &lt;gml:lowerCorner&gt;22.5 22.5&lt;/gml:lowerCorner&gt;
+                    &lt;gml:upperCorner&gt;39.0 39.0&lt;/gml:upperCorner&gt;
+                &lt;/gml:Envelope&gt;
+            &lt;/gml:boundedBy&gt;
+            &lt;objektidentitet&gt;39722cbb-f8b9-404b-a045-c5e6175f1001&lt;/objektidentitet&gt;
+            &lt;objektstatus&gt;Gällande&lt;/objektstatus&gt;
+            &lt;Byggnadsattribut&gt;
+                &lt;objektidentitet&gt;39722cbb-f8b9-404b-a045-c5e6175f1001&lt;/objektidentitet&gt;
+                &lt;objektversion&gt;3&lt;/objektversion&gt;
+                &lt;versionGiltigFran&gt;2056-10-22T23:58:21.345+02:00&lt;/versionGiltigFran&gt;
+                &lt;husnummer&gt;3&lt;/husnummer&gt;
+                &lt;nybyggnadsar&gt;3&lt;/nybyggnadsar&gt;
+                &lt;undantagenFranAdressattning&gt;true&lt;/undantagenFranAdressattning&gt;
+                &lt;huvudbyggnad&gt;true&lt;/huvudbyggnad&gt;
+                &lt;tillbyggnadsar&gt;3&lt;/tillbyggnadsar&gt;
+                &lt;ofriGrund&gt;true&lt;/ofriGrund&gt;
+                &lt;byggnadsservitut&gt;true&lt;/byggnadsservitut&gt;
+            &lt;/Byggnadsattribut&gt;
+            &lt;Byggnadsanmarkning&gt;
+                &lt;anmarkningstyp&gt;Belägen på oidentifierat område&lt;/anmarkningstyp&gt;
+                &lt;anmarkningstext&gt;anmarkningstext3&lt;/anmarkningstext&gt;
+            &lt;/Byggnadsanmarkning&gt;
+            &lt;Byggnadsanmarkning&gt;
+                &lt;anmarkningstyp&gt;Belägen på oidentifierat område&lt;/anmarkningstyp&gt;
+                &lt;anmarkningstext&gt;anmarkningstext4&lt;/anmarkningstext&gt;
+            &lt;/Byggnadsanmarkning&gt;
+            &lt;Byggnadsnamn&gt;
+                &lt;ortid&gt;ortid3&lt;/ortid&gt;
+                &lt;namn&gt;namn3&lt;/namn&gt;
+                &lt;namntyp&gt;Huvudnamn topografi&lt;/namntyp&gt;
+            &lt;/Byggnadsnamn&gt;
+            &lt;Byggnadsnamn&gt;
+                &lt;ortid&gt;ortid4&lt;/ortid&gt;
+                &lt;namn&gt;namn4&lt;/namn&gt;
+                &lt;namntyp&gt;Övrigt namn topografi&lt;/namntyp&gt;
+            &lt;/Byggnadsnamn&gt;
+            &lt;Bostad&gt;
+                &lt;osakertAndamal&gt;true&lt;/osakertAndamal&gt;
+                &lt;huvudandamal&gt;true&lt;/huvudandamal&gt;
+                &lt;andamal&gt;Småhus radhus&lt;/andamal&gt;
+                &lt;totalBoarea&gt;3&lt;/totalBoarea&gt;
+            &lt;/Bostad&gt;
+            &lt;Ekonomibyggnad&gt;
+                &lt;osakertAndamal&gt;false&lt;/osakertAndamal&gt;
+                &lt;huvudandamal&gt;false&lt;/huvudandamal&gt;
+            &lt;/Ekonomibyggnad&gt;
+            &lt;Komplementbyggnad&gt;
+                &lt;osakertAndamal&gt;true&lt;/osakertAndamal&gt;
+                &lt;huvudandamal&gt;true&lt;/huvudandamal&gt;
+            &lt;/Komplementbyggnad&gt;
+            &lt;OvrigByggnad&gt;
+                &lt;osakertAndamal&gt;false&lt;/osakertAndamal&gt;
+                &lt;huvudandamal&gt;false&lt;/huvudandamal&gt;
+            &lt;/OvrigByggnad&gt;
+            &lt;Verksamhet&gt;
+                &lt;osakertAndamal&gt;true&lt;/osakertAndamal&gt;
+                &lt;huvudandamal&gt;true&lt;/huvudandamal&gt;
+            &lt;/Verksamhet&gt;
+            &lt;Skyddsrum&gt;
+                &lt;objektidentitet&gt;4c9326bb-9805-408f-a088-2c12eae724ce&lt;/objektidentitet&gt;
+                &lt;objektversion&gt;3&lt;/objektversion&gt;
+                &lt;versionGiltigFran&gt;2056-10-22T23:58:21.345+02:00&lt;/versionGiltigFran&gt;
+                &lt;identitet&gt;identitet3&lt;/identitet&gt;
+            &lt;/Skyddsrum&gt;
+            &lt;Skyddsrum&gt;
+                &lt;objektidentitet&gt;ac3809bb-b87f-40e8-a0d7-30eb0d948bcf&lt;/objektidentitet&gt;
+                &lt;objektversion&gt;4&lt;/objektversion&gt;
+                &lt;versionGiltigFran&gt;2067-03-03T16:09:32.456+01:00&lt;/versionGiltigFran&gt;
+                &lt;identitet&gt;identitet4&lt;/identitet&gt;
+            &lt;/Skyddsrum&gt;
+            &lt;Entre&gt;
+                &lt;objektidentitet&gt;4541daba-b8dc-400f-a0ee-6a46aada2f38&lt;/objektidentitet&gt;
+                &lt;objektversion&gt;4&lt;/objektversion&gt;
+                &lt;versionGiltigFran&gt;2067-03-03T16:09:32.456+01:00&lt;/versionGiltigFran&gt;
+                &lt;objektstatus&gt;Avregistrerad&lt;/objektstatus&gt;
+                &lt;hiss&gt;Ja&lt;/hiss&gt;
+                &lt;entretyp&gt;Besöksadress&lt;/entretyp&gt;
+                &lt;adressplats&gt;ac3809bb-b87f-40e8-a0d7-30eb0d948bcf&lt;/adressplats&gt;
+            &lt;/Entre&gt;
+            &lt;Entre&gt;
+                &lt;objektidentitet&gt;bf5903bb-58cb-402d-a01a-9816e01ca09c&lt;/objektidentitet&gt;
+                &lt;objektversion&gt;3&lt;/objektversion&gt;
+                &lt;versionGiltigFran&gt;2056-10-22T23:58:21.345+02:00&lt;/versionGiltigFran&gt;
+                &lt;objektstatus&gt;Gällande under utredning&lt;/objektstatus&gt;
+                &lt;hiss&gt;Uppgift saknas&lt;/hiss&gt;
+                &lt;entretyp&gt;Butiksadress&lt;/entretyp&gt;
+                &lt;adressplats&gt;4c9326bb-9805-408f-a088-2c12eae724ce&lt;/adressplats&gt;
+            &lt;/Entre&gt;
+            &lt;Byggnadsdel&gt;
+                &lt;insamlingslage&gt;Takkant&lt;/insamlingslage&gt;
+                &lt;Byggnadsyta&gt;
+                    &lt;LagesnoggrannhetPlan&gt;
+                        &lt;utvarderingsmetod&gt;Indirekt mätmetod&lt;/utvarderingsmetod&gt;
+                        &lt;Resultat&gt;
+                            &lt;statistiskMetod&gt;Medelfel&lt;/statistiskMetod&gt;
+                            &lt;varde&gt;6.0&lt;/varde&gt;
+                            &lt;vardeenhet&gt;Meter&lt;/vardeenhet&gt;
+                        &lt;/Resultat&gt;
+                    &lt;/LagesnoggrannhetPlan&gt;
+                    &lt;LagesnoggrannhetHojd&gt;
+                        &lt;utvarderingsmetod&gt;Indirekt mätmetod&lt;/utvarderingsmetod&gt;
+                        &lt;Resultat&gt;
+                            &lt;statistiskMetod&gt;Medelfel&lt;/statistiskMetod&gt;
+                            &lt;varde&gt;6.0&lt;/varde&gt;
+                            &lt;vardeenhet&gt;Meter&lt;/vardeenhet&gt;
+                        &lt;/Resultat&gt;
+                    &lt;/LagesnoggrannhetHojd&gt;
+                    &lt;koordinatsystemPlan&gt;SWEREF 99 TM&lt;/koordinatsystemPlan&gt;
+                    &lt;koordinatsystemHojd&gt;RH 2000&lt;/koordinatsystemHojd&gt;
+                    &lt;Yta&gt;
+                        &lt;gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::3006" srsDimension="3" gml:id="GM_1"&gt;
+                            &lt;gml:surfaceMember&gt;
+                                &lt;gml:Polygon gml:id="GM_2"&gt;
+                                    &lt;gml:exterior&gt;
+                                        &lt;gml:LinearRing&gt;
+                                            &lt;gml:posList&gt;22.5 27.5 1.0 27.5 27.5 1.0 27.5 22.5 1.0 22.5 22.5 1.0 22.5 27.5 1.0&lt;/gml:posList&gt;
+                                        &lt;/gml:LinearRing&gt;
+                                    &lt;/gml:exterior&gt;
+                                &lt;/gml:Polygon&gt;
+                            &lt;/gml:surfaceMember&gt;
+                        &lt;/gml:MultiSurface&gt;
+                    &lt;/Yta&gt;
+                &lt;/Byggnadsyta&gt;
+            &lt;/Byggnadsdel&gt;
+            &lt;Byggnadsdel&gt;
+                &lt;insamlingslage&gt;Illustrativt läge&lt;/insamlingslage&gt;
+                &lt;Byggnadsyta&gt;
+                    &lt;LagesnoggrannhetPlan&gt;
+                        &lt;utvarderingsmetod&gt;Okänd&lt;/utvarderingsmetod&gt;
+                        &lt;ingenInformation&gt;Ja&lt;/ingenInformation&gt;
+                        &lt;Resultat&gt;
+                            &lt;statistiskMetod&gt;Medelfel&lt;/statistiskMetod&gt;
+                            &lt;varde&gt;7.0&lt;/varde&gt;
+                            &lt;vardeenhet&gt;Meter&lt;/vardeenhet&gt;
+                        &lt;/Resultat&gt;
+                    &lt;/LagesnoggrannhetPlan&gt;
+                    &lt;LagesnoggrannhetHojd&gt;
+                        &lt;utvarderingsmetod&gt;Okänd&lt;/utvarderingsmetod&gt;
+                        &lt;ingenInformation&gt;Ja&lt;/ingenInformation&gt;
+                        &lt;Resultat&gt;
+                            &lt;statistiskMetod&gt;Medelfel&lt;/statistiskMetod&gt;
+                            &lt;varde&gt;7.0&lt;/varde&gt;
+                            &lt;vardeenhet&gt;Meter&lt;/vardeenhet&gt;
+                        &lt;/Resultat&gt;
+                    &lt;/LagesnoggrannhetHojd&gt;
+                    &lt;koordinatsystemPlan&gt;SWEREF 99 TM&lt;/koordinatsystemPlan&gt;
+                    &lt;koordinatsystemHojd&gt;RH 2000&lt;/koordinatsystemHojd&gt;
+                    &lt;Yta&gt;
+                        &lt;gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::3006" srsDimension="3" gml:id="GM_3"&gt;
+                            &lt;gml:surfaceMember&gt;
+                                &lt;gml:Polygon gml:id="GM_4"&gt;
+                                    &lt;gml:exterior&gt;
+                                        &lt;gml:LinearRing&gt;
+                                            &lt;gml:posList&gt;33.0 39.0 1.0 39.0 39.0 1.0 39.0 33.0 1.0 33.0 33.0 1.0 33.0 39.0 1.0&lt;/gml:posList&gt;
+                                        &lt;/gml:LinearRing&gt;
+                                    &lt;/gml:exterior&gt;
+                                &lt;/gml:Polygon&gt;
+                            &lt;/gml:surfaceMember&gt;
+                        &lt;/gml:MultiSurface&gt;
+                    &lt;/Yta&gt;
+                &lt;/Byggnadsyta&gt;
+            &lt;/Byggnadsdel&gt;
+            &lt;Tillhor&gt;
+                &lt;Registerenhetsreferens&gt;
+                    &lt;objektidentitet&gt;8d4861bb-5911-40df-a0ea-2360a68f57cb&lt;/objektidentitet&gt;
+                    &lt;beteckning&gt;beteckning4&lt;/beteckning&gt;
+                    &lt;typ&gt;Samfällighet&lt;/typ&gt;
+                &lt;/Registerenhetsreferens&gt;
+            &lt;/Tillhor&gt;
+            &lt;LiggerPa&gt;
+                &lt;Registerenhetsreferens&gt;
+                    &lt;objektidentitet&gt;54e572bb-792e-4010-a022-eedd2bf51964&lt;/objektidentitet&gt;
+                    &lt;beteckning&gt;beteckning4&lt;/beteckning&gt;
+                    &lt;typ&gt;Samfällighet&lt;/typ&gt;
+                &lt;/Registerenhetsreferens&gt;
+            &lt;/LiggerPa&gt;
+            &lt;BerorsAv&gt;
+                &lt;Registerenhetsreferens&gt;
+                    &lt;objektidentitet&gt;67066dbb-197a-4055-a065-5509ff7d2e31&lt;/objektidentitet&gt;
+                    &lt;beteckning&gt;beteckning4&lt;/beteckning&gt;
+                    &lt;typ&gt;Samfällighet&lt;/typ&gt;
+                &lt;/Registerenhetsreferens&gt;
+                &lt;Registerenhetsreferens&gt;
+                    &lt;objektidentitet&gt;c7ab4fbb-38f4-40ad-a0b3-59e2212a9532&lt;/objektidentitet&gt;
+                    &lt;beteckning&gt;beteckning5&lt;/beteckning&gt;
+                    &lt;typ&gt;Fastighet&lt;/typ&gt;
+                &lt;/Registerenhetsreferens&gt;
+                &lt;Registerenhetsreferens&gt;
+                    &lt;objektidentitet&gt;dacc49bb-d83f-40f2-a0f6-c00df5b2a9ff&lt;/objektidentitet&gt;
+                    &lt;beteckning&gt;beteckning6&lt;/beteckning&gt;
+                    &lt;typ&gt;Samfällighet&lt;/typ&gt;
+                &lt;/Registerenhetsreferens&gt;
+            &lt;/BerorsAv&gt;
+        &lt;/Byggnad&gt;
+    &lt;/ByggnadMember&gt;
+&lt;/ByggnadResponse&gt;</code></pre>
+       </div>
+       <h2 id="id-(3.02)Exempel-JSON" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">JSON</span></h2>
+       <p>Exempel på svar om önskat format är JSON: <a class=" scroll-attachment-link" data-scroll-attachment-filename="byggnad-direkt-3.0.2.json" href="/dokument/projects/byggnad-direkt/released/3.0/_scroll_external/attachments/54379aed6283/byggnad-direkt-3-0-2.json" download="byggnad-direkt-3.0.2.json">byggnad-direkt-3.0.json</a></p>
+       <div class="code-redet">
+        <div class="code-lang">Svar JSON</div>
+        <pre class="line-numbers language-js"><code>{
+  "type" : "FeatureCollection",
+  "crs" : {
+    "type" : "name",
+    "properties" : {
+      "name" : "urn:ogc:def:crs:EPSG::3006"
+    }
+  },
+  "bbox" : [
+    22.5,
+    22.5,
+    39.0,
+    39.0
+  ],
+  "features" : [
+    {
+      "type" : "Feature",
+      "id" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+      "bbox" : [
+        22.5,
+        22.5,
+        39.0,
+        39.0
+      ],
+      "geometry" : null,
+      "properties" : {
+        "objektidentitet" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+        "objektstatus" : "Gällande",
+        "byggnadsattribut" : {
+          "objektidentitet" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+          "objektversion" : 3,
+          "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+          "husnummer" : 3,
+          "nybyggnadsar" : 3,
+          "undantagenFranAdressattning" : true,
+          "huvudbyggnad" : true,
+          "tillbyggnadsar" : 3,
+          "ofriGrund" : true,
+          "byggnadsservitut" : true
+        },
+        "byggnadsanmarkning" : [
+          {
+            "anmarkningstyp" : "Belägen på oidentifierat område",
+            "anmarkningstext" : "anmarkningstext3"
+          },
+          {
+            "anmarkningstyp" : "Belägen på oidentifierat område",
+            "anmarkningstext" : "anmarkningstext4"
+          }
+        ],
+        "byggnadsnamn" : [
+          {
+            "ortid" : "ortid3",
+            "namn" : "namn3",
+            "namntyp" : "Huvudnamn topografi"
+          },
+          {
+            "ortid" : "ortid4",
+            "namn" : "namn4",
+            "namntyp" : "Övrigt namn topografi"
+          }
+        ],
+        "byggnadsandamal" : [
+          {
+            "typ" : "Bostad",
+            "osakertAndamal" : true,
+            "huvudandamal" : true,
+            "andamal" : "Småhus radhus",
+            "totalBoarea" : 3
+          },
+          {
+            "typ" : "Ekonomibyggnad",
+            "osakertAndamal" : false,
+            "huvudandamal" : false
+          },
+          {
+            "typ" : "Komplementbyggnad",
+            "osakertAndamal" : true,
+            "huvudandamal" : true
+          },
+          {
+            "typ" : "OvrigByggnad",
+            "osakertAndamal" : false,
+            "huvudandamal" : false
+          },
+          {
+            "typ" : "Verksamhet",
+            "osakertAndamal" : true,
+            "huvudandamal" : true
+          }
+        ],
+        "skyddsrum" : [
+          {
+            "objektidentitet" : "4c9326bb-9805-408f-a088-2c12eae724ce",
+            "objektversion" : 3,
+            "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+            "identitet" : "identitet3"
+          },
+          {
+            "objektidentitet" : "ac3809bb-b87f-40e8-a0d7-30eb0d948bcf",
+            "objektversion" : 4,
+            "versionGiltigFran" : "2067-03-03T16:09:32.456+01:00",
+            "identitet" : "identitet4"
+          }
+        ],
+        "entre" : [
+          {
+            "objektidentitet" : "4541daba-b8dc-400f-a0ee-6a46aada2f38",
+            "objektversion" : 4,
+            "versionGiltigFran" : "2067-03-03T16:09:32.456+01:00",
+            "objektstatus" : "Avregistrerad",
+            "hiss" : "Ja",
+            "entretyp" : "Besöksadress",
+            "adressplats" : "ac3809bb-b87f-40e8-a0d7-30eb0d948bcf"
+          },
+          {
+            "objektidentitet" : "bf5903bb-58cb-402d-a01a-9816e01ca09c",
+            "objektversion" : 3,
+            "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+            "objektstatus" : "Gällande under utredning",
+            "hiss" : "Uppgift saknas",
+            "entretyp" : "Butiksadress",
+            "adressplats" : "4c9326bb-9805-408f-a088-2c12eae724ce"
+          }
+        ],
+        "byggnadsdel" : [
+          {
+            "insamlingslage" : "Takkant",
+            "byggnadsyta" : {
+              "lagesnoggrannhetPlan" : {
+                "utvarderingsmetod" : "Indirekt mätmetod",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 6.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "lagesnoggrannhetHojd" : {
+                "utvarderingsmetod" : "Indirekt mätmetod",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 6.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "koordinatsystemPlan" : "SWEREF 99 TM",
+              "koordinatsystemHojd" : "RH 2000",
+              "yta" : {
+                "coordinates" : [
+                  [
+                    [
+                      [
+                        27.5,
+                        22.5,
+                        1.0
+                      ],
+                      [
+                        27.5,
+                        27.5,
+                        1.0
+                      ],
+                      [
+                        22.5,
+                        27.5,
+                        1.0
+                      ],
+                      [
+                        22.5,
+                        22.5,
+                        1.0
+                      ],
+                      [
+                        27.5,
+                        22.5,
+                        1.0
+                      ]
+                    ]
+                  ]
+                ],
+                "type" : "MultiPolygon"
+              }
+            }
+          },
+          {
+            "insamlingslage" : "Illustrativt läge",
+            "byggnadsyta" : {
+              "lagesnoggrannhetPlan" : {
+                "utvarderingsmetod" : "Okänd",
+                "ingenInformation" : "Ja",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 7.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "lagesnoggrannhetHojd" : {
+                "utvarderingsmetod" : "Okänd",
+                "ingenInformation" : "Ja",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 7.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "koordinatsystemPlan" : "SWEREF 99 TM",
+              "koordinatsystemHojd" : "RH 2000",
+              "yta" : {
+                "coordinates" : [
+                  [
+                    [
+                      [
+                        39.0,
+                        33.0,
+                        1.0
+                      ],
+                      [
+                        39.0,
+                        39.0,
+                        1.0
+                      ],
+                      [
+                        33.0,
+                        39.0,
+                        1.0
+                      ],
+                      [
+                        33.0,
+                        33.0,
+                        1.0
+                      ],
+                      [
+                        39.0,
+                        33.0,
+                        1.0
+                      ]
+                    ]
+                  ]
+                ],
+                "type" : "MultiPolygon"
+              }
+            }
+          }
+        ],
+        "tillhor" : {
+          "registerenhetsreferens" : {
+            "objektidentitet" : "8d4861bb-5911-40df-a0ea-2360a68f57cb",
+            "beteckning" : "beteckning4",
+            "typ" : "Samfällighet"
+          }
+        },
+        "liggerPa" : {
+          "registerenhetsreferens" : {
+            "objektidentitet" : "54e572bb-792e-4010-a022-eedd2bf51964",
+            "beteckning" : "beteckning4",
+            "typ" : "Samfällighet"
+          }
+        },
+        "berorsAv" : {
+          "registerenhetsreferens" : [
+            {
+              "objektidentitet" : "67066dbb-197a-4055-a065-5509ff7d2e31",
+              "beteckning" : "beteckning4",
+              "typ" : "Samfällighet"
+            },
+            {
+              "objektidentitet" : "c7ab4fbb-38f4-40ad-a0b3-59e2212a9532",
+              "beteckning" : "beteckning5",
+              "typ" : "Fastighet"
+            },
+            {
+              "objektidentitet" : "dacc49bb-d83f-40f2-a0f6-c00df5b2a9ff",
+              "beteckning" : "beteckning6",
+              "typ" : "Samfällighet"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}</code></pre>
+       </div>
+      </div>
+     </section>
+    </article>
+   </main>
+   <nav class="exp-sidebar-toc js-tocBot">
+    <!-- content generated by toc.js  -->
+   </nav>
+   <div class="exp-scroll-to-top-container">
+    <a href="/dokument/projects/byggnad-direkt/released/3.0/#Exempel-top" class="exp-scroll-to-top-link">↑ Back to top</a>
+   </div>
+  </div>
+  <dialog class="exp-lightbox-container" aria-modal="true">
+   <div class="lightbox-toolbar">
+    <button type="button" class="exp-lightbox-close">
+     <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+      <path fill="currentColor" d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+     </svg>
+    </button>
+   </div>
+   <div class="lightbox-content content"></div>
+  </dialog>
+  <template id="exp-lightbox-wrapper-template">
+   <div class="exp-lightbox-wrapper">
+    <div class="exp-lightbox-toggle">
+     <button type="button" class="exp-lightbox-close">
+      <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+       <path fill="currentColor" d="M120-120v-320h80v184l504-504H520v-80h320v320h-80v-184L256-200h184v80H120Z" />
+      </svg>
+     </button>
+    </div>
+   </div>
+  </template>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/tocbot.min.js"></script>
+  <script src="/dokument/js/prism.js"></script>
+ </body>
+</html>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ReactNode, useEffect, useState } from "react";
 import {
@@ -7,14 +8,22 @@ import {
   BULK_DISCOVERY_TYPE_LABELS,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
+  DashboardMunicipalityCoverageRow,
   DashboardSummary,
   DataQualityLevel,
+  ScbContactGlobalSummary,
+  ScbAnalyzedCoverage,
+  WorkQueueSummary,
   fetchDashboardSummary,
+  fetchScbContactGlobalSummary,
+  fetchScbAnalyzedCoverage,
+  fetchWorkQueueSummary,
 } from "@/lib/api";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { BolagsverketBulkCheckPanel } from "@/components/BolagsverketBulkCheckPanel";
 import { BolagsverketBulkImportPanel } from "@/components/BolagsverketBulkImportPanel";
 import { BolagsverketStatusPanel } from "@/components/BolagsverketStatusPanel";
+import { ImageLightbox } from "@/components/ImageLightbox";
 
 const DATA_QUALITY_LEVELS: DataQualityLevel[] = ["VERIFIED", "CALCULATED", "INFERRED", "UNKNOWN"];
 const DATA_QUALITY_LABELS: Record<DataQualityLevel, string> = {
@@ -127,10 +136,143 @@ function ReviewRow({ label, count, href }: { label: string; count: number; href:
   );
 }
 
+/**
+ * Dashboard-översiktsbilden ("Så fungerar BRF-Portalen") - en redan
+ * befintlig, färdig designbild (design/Dashboard-BRF-Portalen.png,
+ * kopierad oförändrad till public/design/dashboard-brf-portalen.png).
+ * Ingen ny bild skapas och flödet designas inte om här - detta är rent
+ * en placering/visning av en redan befintlig resurs. Klickbar förstoring
+ * via samma enkla, egenbyggda overlay som redan används på /dashboard
+ * (FlowChartSection/FlowChartLightbox) och i andra dialoger
+ * (CreateAgreementDialog/tv-broadband/review) - inget nytt, avancerat
+ * bildvisningsbibliotek.
+ */
+function OverviewFlowSection({ onExpand }: { onExpand: () => void }) {
+  return (
+    <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-3">
+        <h2 className="text-sm font-semibold text-slate-800">Så fungerar BRF-Portalen</h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Översikt över datainsamling, discovery, granskning och BRF-information.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onExpand}
+        className="block w-full cursor-zoom-in overflow-hidden rounded-lg border border-slate-200"
+        aria-label="Förstora översiktsbilden"
+      >
+        <Image
+          src="/design/dashboard-brf-portalen.png"
+          alt="Översiktsbild: så fungerar BRF-Portalen - datainsamling, discovery, granskning och BRF-information"
+          width={1536}
+          height={1024}
+          className="h-auto w-full"
+          sizes="(min-width: 1024px) 90vw, 100vw"
+          priority={false}
+        />
+      </button>
+    </section>
+  );
+}
+
+function OverviewFlowLightbox({ onClose }: { onClose: () => void }) {
+  return (
+    <ImageLightbox
+      src="/design/dashboard-brf-portalen.png"
+      alt="Förstorad översiktsbild: så fungerar BRF-Portalen"
+      onClose={onClose}
+    />
+  );
+}
+
+/** BRF-072C: "BRF enligt SCB" / "BRF i BRF-Portalen" / "Täckningsgrad" / "Kommuner med SCB-data". */
+function ScbTopCard({ label, value, sub, href }: { label: string; value: ReactNode; sub: string; href?: string }) {
+  const inner = (
+    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm transition-colors hover:border-blue-300 hover:shadow">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="mt-1.5 text-3xl font-semibold tabular-nums text-slate-900">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{sub}</p>
+    </div>
+  );
+  return href ? (
+    <Link href={href} className="block">
+      {inner}
+    </Link>
+  ) : (
+    inner
+  );
+}
+
+/** BRF-072C DEL 13: ren, live-databaserad progressbar - ingen fabricerad procent. */
+function ScbCoverageProgressBar({ percent }: { percent: number | null }) {
+  const clamped = percent === null ? 0 : Math.max(0, Math.min(100, percent));
+  return (
+    <div>
+      <div className="mb-1 flex items-baseline justify-between text-xs">
+        <span className="font-medium text-slate-700">BRF-Portalens täckning mot SCB</span>
+        <span className="tabular-nums text-slate-500">
+          {percent !== null ? `${percent.toLocaleString("sv-SE")} %` : "–"}
+        </span>
+      </div>
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${clamped}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function MunicipalityCoverageTable({ title, rows, action }: { title: string; rows: DashboardMunicipalityCoverageRow[]; action?: ReactNode }) {
+  return (
+    <Panel title={title} action={action}>
+      {rows.length === 0 ? (
+        <p className="text-xs text-slate-400">Ingen data ännu.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[360px] text-left text-xs">
+            <thead className="text-[11px] uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-1.5 pr-2 font-medium">Kommun</th>
+                <th className="px-2 py-1.5 text-right font-medium">SCB</th>
+                <th className="px-2 py-1.5 text-right font-medium">BRF-Portalen</th>
+                <th className="py-1.5 pl-2 text-right font-medium">Täckning</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((r) => (
+                <tr key={r.municipalityName}>
+                  <td className="py-1.5 pr-2 font-medium text-slate-700">{r.municipalityName}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">
+                    {r.scbCount !== null ? r.scbCount.toLocaleString("sv-SE") : "–"}
+                  </td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{r.portalCount.toLocaleString("sv-SE")}</td>
+                  <td className="py-1.5 pl-2 text-right tabular-nums text-slate-600">
+                    {r.coveragePercent !== null ? `${r.coveragePercent.toLocaleString("sv-SE")} %` : "–"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [flowImageExpanded, setFlowImageExpanded] = useState(false);
+
+  // BRF-022A DEL 18: egen, liten hämtning - medvetet INTE inbakad i den
+  // stora DashboardSummary-frågan (ingen redesign av Dashboard-backend).
+  const [workQueueSummary, setWorkQueueSummary] = useState<WorkQueueSummary | null>(null);
+
+  // BRF-023C DEL 20: samma "egen, liten hämtning"-princip - täckning bland
+  // analyserade kommuner är en helt annan datakälla än DashboardSummary.
+  const [scbCoverage, setScbCoverage] = useState<ScbAnalyzedCoverage | null>(null);
+  const [scbContactSummary, setScbContactSummary] = useState<ScbContactGlobalSummary | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,17 +286,38 @@ export default function DashboardPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    fetchWorkQueueSummary()
+      .then((res) => {
+        if (!cancelled) setWorkQueueSummary(res);
+      })
+      .catch(() => {
+        if (!cancelled) setWorkQueueSummary(null);
+      });
+    fetchScbAnalyzedCoverage()
+      .then((res) => {
+        if (!cancelled) setScbCoverage(res);
+      })
+      .catch(() => {
+        if (!cancelled) setScbCoverage(null);
+      });
+    fetchScbContactGlobalSummary()
+      .then((res) => {
+        if (!cancelled) setScbContactSummary(res);
+      })
+      .catch(() => {
+        if (!cancelled) setScbContactSummary(null);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl px-8 py-8 text-sm text-slate-500">Laddar översikt…</div>;
+    return <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8 text-sm text-slate-500">Laddar översikt…</div>;
   }
   if (error || !summary) {
     return (
-      <div className="mx-auto max-w-7xl px-8 py-8">
+      <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
         <p className="text-sm text-red-600">{error ?? "Ett okänt fel uppstod."}</p>
       </div>
     );
@@ -166,7 +329,7 @@ export default function DashboardPage() {
   const maxMunicipalityCount = Math.max(1, ...namedMunicipalities.map((m) => m.count));
 
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Översikt</h1>
@@ -177,6 +340,109 @@ export default function DashboardPage() {
           Backend ansluten
         </div>
       </header>
+
+      {/* BRF-072C DEL 5-9/13-14: nationell SCB-population vs BRF-Portalens
+          täckning - startsidans nya, allra första sektion. Svarar på "hur
+          stort är hela BRF-landskapet?" och "hur långt har BRF-Portalen
+          kommit?". */}
+      <section className="mb-6">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ScbTopCard
+            label="BRF enligt SCB"
+            value={summary.scbNational.totalScbBrf.toLocaleString("sv-SE")}
+            sub="hela Sverige"
+            href="/brfs/discovery"
+          />
+          <ScbTopCard
+            label="BRF i BRF-Portalen"
+            value={summary.scbNational.totalPortalBrf.toLocaleString("sv-SE")}
+            sub="registrerade föreningar"
+            href="/brfs"
+          />
+          <ScbTopCard
+            label="Täckning mot SCB-referens"
+            value={
+              summary.scbNational.coveragePercent !== null
+                ? `${summary.scbNational.coveragePercent.toLocaleString("sv-SE")} %`
+                : "–"
+            }
+            sub="av SCB-referenspopulationen"
+          />
+          <ScbTopCard
+            label="Kommuner med SCB-data"
+            value={`${summary.scbNational.municipalitiesWithCount} / ${summary.scbNational.municipalitiesTotal}`}
+            sub={
+              summary.scbNational.municipalitiesWithCount === summary.scbNational.municipalitiesTotal
+                ? "100 % täckning"
+                : "uppdatera via /brfs/discovery"
+            }
+            href="/brfs/discovery"
+          />
+        </div>
+
+        <div className="mb-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <ScbCoverageProgressBar percent={summary.scbNational.coveragePercent} />
+          <p className="mt-3 text-xs text-slate-500">
+            SCB:s referenspopulation använder egna statuskriterier (Företagsstatus/Registreringsstatus hos
+            Skatteverket) - en SNÄVARE aktivitetsdefinition än Bolagsverkets. En BRF kan därför vara helt legitim och
+            registrerad hos Bolagsverket utan att ingå i SCB:s referenspopulation (se BRF-080/BRF-081). Talet ovan kan
+            därför i vissa kommuner överstiga 100 % - det är en källskillnad, inte ett fel i endera siffran.
+          </p>
+        </div>
+
+        <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <KpiCard
+            label="Kommuner med ≥1 registrerad BRF"
+            value={`${summary.scbNational.municipalitiesWithBrf} / ${summary.scbNational.municipalitiesTotal}`}
+            href="/brfs/discovery"
+          />
+          <KpiCard label="Kommuner utan registrerad BRF" value={summary.scbNational.municipalitiesWithoutBrf} href="/brfs/discovery" />
+          <KpiCard
+            label="Portalens antal ≥ SCB"
+            value={summary.scbNational.municipalitiesAtOrAboveScb}
+            sub="av kommuner med SCB-data"
+          />
+          <KpiCard
+            label="Portalens antal < SCB"
+            value={summary.scbNational.municipalitiesBelowScb}
+            sub="av kommuner med SCB-data"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <MunicipalityCoverageTable title="Största BRF-kommunerna enligt SCB" rows={summary.scbNational.topByScb} />
+          <MunicipalityCoverageTable
+            title="BRF-Portalen idag (flest registrerade)"
+            rows={summary.scbNational.topByPortal}
+            action={
+              <Link href="/brfs/discovery" className="text-xs text-blue-600 hover:underline">
+                Öppna kommunöversikt →
+              </Link>
+            }
+          />
+        </div>
+
+        {/* DEL 10-12: dokument-/webbplatstäckning - sekundär, kompakt rad. Fältnamnen
+            (annualReport2022 osv.) är fasta nycklar från backend (samma
+            DASHBOARD_PRIORITY_YEARS-fönster som BRF-071/072/073), inte en dynamisk lista. */}
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <KpiCard label="AR, valfritt år" value={summary.documentCoverage.annualReportAnyYear} href="/documents?documentType=ANNUAL_REPORT" />
+          <KpiCard label="AR 2025" value={summary.documentCoverage.annualReport2025} href="/documents?documentType=ANNUAL_REPORT" />
+          <KpiCard label="AR 2024" value={summary.documentCoverage.annualReport2024} href="/documents?documentType=ANNUAL_REPORT" />
+          <KpiCard
+            label="≥1 AR 2022–2025"
+            value={summary.documentCoverage.atLeastOnePriorityYear}
+            href="/documents?documentType=ANNUAL_REPORT"
+          />
+          <KpiCard label="Saknar alla 2022–2025" value={summary.documentCoverage.missingAllPriorityYears} href="/brfs?missingAnnualReport=true" />
+          <KpiCard
+            label="Webbplats"
+            value={`${summary.coverage.website} / ${summary.scbNational.totalPortalBrf}`}
+            sub="verifierad Brf.website"
+            href="/website-review"
+          />
+        </div>
+      </section>
 
       {/* Övergripande KPI:er */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -189,9 +455,9 @@ export default function DashboardPage() {
           href="/documents?documentType=ANNUAL_REPORT"
         />
         <KpiCard
-          label="Pending kandidater"
+          label="Väntande dokumentfynd"
           value={summary.discovery.byStatus.PENDING}
-          href="/documents/candidates?status=PENDING"
+          href="/documents/inbox"
         />
         <KpiCard label="OCR krävs" value={summary.documents.byStatus.OCR_REQUIRED} href="/documents?status=OCR_REQUIRED" />
         <KpiCard
@@ -417,14 +683,32 @@ export default function DashboardPage() {
         </Panel>
       </div>
 
+      {/* BRF-021D DEL 12/13: "Datakomplettering" - en intern arbetsindikator,
+          medvetet skild från "Datatäckning" ovan (som beskriver befintlig
+          data, inte arbetsflödessteg). Varje rad länkar till /brfs med
+          motsvarande filter (DEL 13). */}
+      <div className="mb-6">
+        <Panel title="Datakomplettering" action={<span className="text-xs text-slate-400">{summary.completeness.total} BRF totalt</span>}>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+            <ReviewRow label="Saknar årsredovisning" count={summary.completeness.missingAnnualReport} href="/brfs?missingAnnualReport=true" />
+            <ReviewRow label="Behöver OCR" count={summary.completeness.needsOcr} href="/brfs?needsOcr=true" />
+            <ReviewRow label="Saknar styrelse" count={summary.completeness.missingBoard} href="/brfs?missingBoard=true" />
+            <ReviewRow label="Styrelse kräver granskning" count={summary.completeness.boardNeedsReview} href="/brfs?boardNeedsReview=true" />
+            <ReviewRow label="Saknar kontakt" count={summary.completeness.missingContact} href="/brfs?missingContact=true" />
+            <ReviewRow label="Kontakt kräver granskning" count={summary.completeness.contactNeedsReview} href="/brfs?contactNeedsReview=true" />
+            <ReviewRow label="Saknar TV/bredband" count={summary.completeness.missingTvBroadband} href="/brfs?missingTvBroadband=true" />
+          </div>
+        </Panel>
+      </div>
+
       {/* Behöver granskning */}
       <div className="mb-6">
         <Panel title="Behöver din granskning">
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
             <ReviewRow
-              label="Väntande kandidater"
+              label="Väntande dokumentfynd"
               count={summary.needsReview.pendingCandidates}
-              href="/documents/candidates?status=PENDING"
+              href="/documents/inbox"
             />
             <ReviewRow label="OCR krävs" count={summary.needsReview.ocrRequired} href="/documents?status=OCR_REQUIRED" />
             <ReviewRow
@@ -435,7 +719,7 @@ export default function DashboardPage() {
             <ReviewRow
               label="Identitetskonflikter"
               count={summary.needsReview.identityConflicts}
-              href="/documents/candidates?status=PENDING"
+              href="/documents/inbox?state=CONFLICT"
             />
             <ReviewRow
               label="Styrelse/kontakt att granska"
@@ -453,6 +737,79 @@ export default function DashboardPage() {
               href="/external-sources/review?status=PENDING"
             />
           </div>
+        </Panel>
+      </div>
+
+      {/* BRF-022A DEL 18: liten, egen statusrad - ingen redesign av Dashboard. */}
+      <div className="mb-6 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+        <div>
+          <span className="font-medium text-slate-700">Arbetskö: </span>
+          {workQueueSummary ? (
+            <span className="text-slate-600">
+              Väntande: {workQueueSummary.pending} · Pågående: {workQueueSummary.running} · Misslyckade:{" "}
+              {workQueueSummary.failed}
+            </span>
+          ) : (
+            <span className="text-slate-400">Ingen data ännu</span>
+          )}
+        </div>
+        <Link href="/work-queue" className="text-xs font-medium text-blue-600 hover:underline">
+          Öppna arbetskö →
+        </Link>
+      </div>
+
+      {/* BRF-023C DEL 20/BRF-075 DEL 6-7: liten, robust panel - summerar
+          ENDAST kommuner med status ANALYZED (aldrig COUNT_ONLY, se
+          ScbCoverageService.getAnalyzedCoverage()). Detta är EN SKILD,
+          smalare siffra än den nationella SCB-jämförelsen högre upp på
+          sidan (som täcker alla 290 kommuner oavsett analysdjup) - därför
+          "(analyserade)" i etiketten nedan, aldrig "Global". */}
+      <div className="mb-6">
+        <Panel title="BRF-population (analyserade kommuner)" action={<Link href="/brfs/population" className="text-xs text-blue-600 hover:underline">Öppna populationsöversikt →</Link>}>
+          {scbCoverage && scbCoverage.analyzedMunicipalities > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <KpiCard label="Kommuner analyserade" value={scbCoverage.analyzedMunicipalities} />
+              <KpiCard label="Officiell population" value={scbCoverage.officialPopulationSum.toLocaleString("sv-SE")} />
+              <KpiCard label="Kända i portalen" value={scbCoverage.knownTotalSum.toLocaleString("sv-SE")} />
+              <KpiCard
+                label="Täckningsgrad (analyserade)"
+                value={scbCoverage.coveragePercent !== null ? `${scbCoverage.coveragePercent.toLocaleString("sv-SE")} %` : "–"}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Ingen kommun har analyserats mot SCB Företagsregister ännu (kommuner med endast känt antal räknas inte
+              med).
+            </p>
+          )}
+        </Panel>
+      </div>
+
+      {/* BRF-023E DEL 29: liten, robust panel - endast lokalt persisterade
+          mått (SUM/SUM över senaste COMPLETED-körningen per kommun),
+          orsakar ALDRIG ett SCB-anrop. */}
+      <div className="mb-6">
+        <Panel
+          title="SCB kontaktdata"
+          action={
+            <Link href="/brfs/population/contacts" className="text-xs text-blue-600 hover:underline">
+              Öppna SCB-kontaktuppgifter →
+            </Link>
+          }
+        >
+          {scbContactSummary && scbContactSummary.analyzedMunicipalities > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <KpiCard label="Kommuner analyserade" value={scbContactSummary.analyzedMunicipalities} />
+              <KpiCard label="Matchade BRF:er" value={scbContactSummary.matchedBrfSum} />
+              <KpiCard label="Importerbara värden" value={scbContactSummary.importableContactValues} />
+              <KpiCard
+                label="Importerade / väntar granskning"
+                value={`${scbContactSummary.importedContactValues} / ${scbContactSummary.pendingReviewContactValues}`}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">Ingen kommun har förhandsgranskats för SCB-kontaktdata ännu.</p>
+          )}
         </Panel>
       </div>
 
@@ -549,6 +906,9 @@ export default function DashboardPage() {
           </Panel>
         </div>
       </div>
+
+      <OverviewFlowSection onExpand={() => setFlowImageExpanded(true)} />
+      {flowImageExpanded && <OverviewFlowLightbox onClose={() => setFlowImageExpanded(false)} />}
     </div>
   );
 }

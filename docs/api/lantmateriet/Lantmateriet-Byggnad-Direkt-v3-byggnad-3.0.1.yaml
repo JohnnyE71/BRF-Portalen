@@ -1,0 +1,342 @@
+openapi: 3.1.0
+info:
+  title: ByggnadDirekt
+  description: Byggnad Direkt
+  version: v3
+  license:
+    name: Creative Commons Attribution 4.0 International
+    identifier: CC-BY-4.0
+servers:
+  - url: 'https://api.lantmateriet.se/distribution/produkter/byggnad/v3'
+    description: Produktion
+  - url: 'https://api-ver.lantmateriet.se/distribution/produkter/byggnad/v3'
+    description: Verifikation
+paths:
+  '/{id}':
+    get:
+      tags:
+        - Byggnad
+      summary: Hämta en byggnad med id
+      description: Hämta en byggnad med id. Delar av byggnaden kan hämtas genom `includeData`-parametern.
+      operationId: getId
+      parameters:
+        - $ref: '#/components/parameters/idByggnadPath'
+        - $ref: '#/components/parameters/includeDataQuery'
+        - $ref: '#/components/parameters/sridQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/byggnad'
+        '400':
+          $ref: '#/components/responses/fault'
+        '500':
+          $ref: '#/components/responses/fault'
+  /:
+    post:
+      tags:
+        - Byggnad
+      summary: Hämta en eller flera byggnader med id
+      description: |
+        Hämta en eller flera byggnader med id. 250 id:n kan skickas in i samma fråga. Delar av byggnaden kan hämtas
+        genom `includeData`-parametern.
+      operationId: postId
+      parameters:
+        - $ref: '#/components/parameters/includeDataQuery'
+        - $ref: '#/components/parameters/sridQuery'
+      requestBody:
+        $ref: '#/components/requestBodies/idRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/byggnad'
+        '400':
+          $ref: '#/components/responses/fault'
+        '500':
+          $ref: '#/components/responses/fault'
+  '/referens/beror/{id}':
+    get:
+      tags:
+        - Referens
+      summary: Hitta byggnader med registerenhetsid eller gemensamhetsanläggningsid
+      description: Hämta referenser till byggnader med en registerenhets eller gemensamhetsanläggnings objektidentitet.
+      operationId: getBeror
+      parameters:
+        - $ref: '#/components/parameters/idBerorPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/byggnadsreferens'
+        '400':
+          $ref: '#/components/responses/fault'
+        '500':
+          $ref: '#/components/responses/fault'
+  /referens/geometri:
+    post:
+      tags:
+        - Referens
+      summary: Hitta byggnader med en geometri
+      description: |
+        Hämta referenser till byggnader inom en given geometri. Vissa begränsningar finns:
+        
+        | Begränsning                                                              | Maxvärde                |
+        |--------------------------------------------------------------------------|-------------------------|
+        | Antal punkter i en `MultiPoint`.                                         | 1 000 st                |
+        | Antal brytpunkter i en `LineString` eller `MultiCurve`.                  | 1 000 st                |
+        | Antal brytpunkter i en `Polygon` eller `MultiSurface`.                   | 1 000 st                |
+        | Längd på en `LineString` eller sammanlagd längd på en `MultiCurve`.      | 100 000 m               |
+        | Area för en `Polygon` eller sammanlagd area för en `MultiSurface`.       | 1 000 000 m<sup>2</sup> |
+        | Omkrets för en `Polygon` eller sammanlagd omkrets för en `MultiSurface`. | 200 000 m               |
+        | Precision för repeterade koordinatpar.                                   | 0.001 m                 |
+      operationId: postGeometri
+      requestBody:
+        $ref: '#/components/requestBodies/geometriRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/byggnadsreferens'
+        '400':
+          $ref: '#/components/responses/fault'
+        '500':
+          $ref: '#/components/responses/fault'
+  /health:
+    get:
+      tags:
+        - Hälsokontroll
+      summary: Hälsokontroll
+      description: För att kolla om tjänsten är uppe och mår bra.
+      operationId: getHealth
+      responses:
+        '200':
+          $ref: '#/components/responses/health'
+        '400':
+          $ref: '#/components/responses/fault'
+        '500':
+          $ref: '#/components/responses/fault'
+components:
+  schemas:
+    idRequest:
+      $ref: 'byggnad-3.0.1.json#/definitions/idrequest'
+    geometriRequest:
+      $ref: 'byggnad-3.0.1.json#/definitions/geometrirequest'
+    byggnadResponse:
+      $ref: 'byggnad-3.0.1.json#/definitions/byggnadresponse'
+    byggnadsreferensResponse:
+      $ref: 'byggnad-3.0.1.json#/definitions/byggnadsreferensresponse'
+    faultResponse:
+      $ref: 'http://namespace.lantmateriet.se/distribution/produkter/fault/v1/fault-1.0.json#/definitions/fault'
+    srids:
+      type: integer
+      default: 3006
+      enum:
+        - 3006
+        - 3007
+        - 3008
+        - 3009
+        - 3010
+        - 3011
+        - 3012
+        - 3013
+        - 3014
+        - 3015
+        - 3016
+        - 3017
+        - 3018
+  responses:
+    byggnad:
+      description: |
+        Ett `ByggnadResponse` i form av en GeoJSON eller GML FeatureCollection med byggnader, beroende på vilket format
+        som efterfrågades.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/byggnadResponse'
+        application/xml: {}
+    byggnadsreferens:
+      description: |
+        Ett `ByggnadsreferensResponse` i form av en JSON-array eller XML-lista med byggnadsreferenser, beroende på
+        vilket format som efterfrågades.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/byggnadsreferensResponse'
+        application/xml: {}
+    health:
+      description: |
+        Ett `HealthResponse` i form av ett JSON-objekt som anger tjänstens status. OBS! Denna fråga har ingen
+        XML-variant.
+      content:
+        application/json:
+          schema:
+            properties:
+              up:
+                type: boolean
+            required:
+              - up
+          examples:
+            health:
+              value:
+                up: true
+    fault:
+      description: Felmeddelande.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/faultResponse'
+          examples:
+            fault:
+              value:
+                code: 400
+                reason: Bad Request
+                errors:
+                  - Area is too large! Max is 1000000 - area is 1048076
+        application/xml:
+          examples:
+            fault:
+              value: |
+                <Fault
+                    xmlns="http://namespace.lantmateriet.se/distribution/produkter/fault/v1">
+                  <code>400</code>
+                  <reason>Bad Request</reason>
+                  <errors>Area is too large! Max is 1000000 - area is 1048076</errors>
+                </Fault>
+  parameters:
+    idByggnadPath:
+      name: id
+      description: Byggnadens objektidentitet.
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    idBerorPath:
+      name: id
+      description: Registerenhetens eller gemensamhetsanläggningens objektidentitet.
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    includeDataQuery:
+      name: includeData
+      description: |
+        Vad i byggnaden som ska hämtas. Flera delmängder kan anges som en kommaseparerad lista. Som default hämtas
+        ingenting. Möjliga värden:
+        
+        * `basinformation` - allt utom ytan och berörkretsen.
+        * `geometri` - byggnadens yta.
+        * `berorkrets` - registerenheter.
+        * `total` - allt utom lägenhet.
+        * `lagenhet` - lägenhetsinformation (endast vid nedladdning).
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - basinformation
+          - geometri
+          - berorkrets
+          - total
+          - lagenhet
+    sridQuery:
+      name: srid
+      description: 'Referenssystem för geometrier. Default: `3006`.'
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/srids'
+  requestBodies:
+    idRequest:
+      description: Hämta byggnad med angiven identifierare. 250 idn kan anges i en fråga.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/idRequest'
+          examples:
+            idRequest:
+              value:
+                - 12345678-1234-1234-1234-123456789012
+                - 10000008-cafe-cafe-cafe-100000000002
+        application/xml:
+          examples:
+            idRequest:
+              value: |
+                <IdRequest
+                    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3">
+                  <id>12345678-1234-1234-1234-123456789012</id>
+                  <id>10000008-cafe-cafe-cafe-100000000002</id>
+                </IdRequest>
+    geometriRequest:
+      description: Hämta referenser till byggnader inom en given geometri.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/geometriRequest'
+          examples:
+            geometriRequest:
+              value:
+                geometri:
+                  type: Polygon
+                  crs:
+                    type: name
+                    properties:
+                      name: 'urn:ogc:def:crs:EPSG::3006'
+                  coordinates:
+                    - - - 618174
+                        - 6728548
+                      - - 618153
+                        - 6728423
+                      - - 618270
+                        - 6728395
+                      - - 618296
+                        - 6728525
+                      - - 618174
+                        - 6728548
+                buffer: 50
+        application/xml:
+          examples:
+            geometriRequest:
+              value: |
+                <GeometriRequest
+                    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3">
+                  <Geometri>
+                    <gml:Polygon gml:id="ID_8" srsName="urn:ogc:def:crs:EPSG::3006"
+                        xmlns:gml="http://www.opengis.net/gml/3.2">
+                      <gml:exterior>
+                        <gml:LinearRing>
+                          <gml:posList>6728548 618174 6728423 618153 6728395 618270 6728525 618296 6728548 618174</gml:posList>
+                        </gml:LinearRing>
+                      </gml:exterior>
+                    </gml:Polygon>
+                  </Geometri>
+                  <buffer>50</buffer>
+                </GeometriRequest>
+  securitySchemes:
+    basic:
+      type: http
+      scheme: basic
+    oauth-ver:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://apimanager-ver.lantmateriet.se/oauth2/token
+          scopes:
+            byggnad_direkt_v3_read: ''
+        password:
+          tokenUrl: https://apimanager-ver.lantmateriet.se/oauth2/token
+          scopes:
+            byggnad_direkt_v3_read: ''
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://apimanager.lantmateriet.se/oauth2/token
+          scopes:
+            byggnad_direkt_v3_read: ''
+        password:
+          tokenUrl: https://apimanager.lantmateriet.se/oauth2/token
+          scopes:
+            byggnad_direkt_v3_read: ''
+security:
+  - basic: []
+  - oauth-ver:
+    - byggnad_direkt_v3_read
+  - oauth:
+    - byggnad_direkt_v3_read

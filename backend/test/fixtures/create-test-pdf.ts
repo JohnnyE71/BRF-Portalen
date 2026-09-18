@@ -50,6 +50,27 @@ export async function createTestPdfBuffer(): Promise<Buffer> {
   return Buffer.from(bytes);
 }
 
+/**
+ * BRF-024E2: en enkelsidig testPDF med GODTYCKLIG, anropar-vald text - för
+ * tester som behöver en riktig, parsningsbar PDF vars innehåll (org.nr/
+ * BRF-namn/"årsredovisning"/årtal) styr identitetskontrollens utfall,
+ * istället för `createTestPdfBuffer()`s fasta Tele2-innehåll.
+ */
+export async function createTestPdfBufferWithText(
+  lines: string[],
+): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([400, 400]);
+  let y = 350;
+  for (const line of lines) {
+    page.drawText(line, { x: 50, y, size: 12, font });
+    y -= 20;
+  }
+  const bytes = await doc.save();
+  return Buffer.from(bytes);
+}
+
 /** En "skannad" PDF utan extraherbar text - simulerar en bildbaserad PDF (ingen OCR-pipeline i denna sprint). */
 export async function createTextlessPdfBuffer(): Promise<Buffer> {
   const doc = await PDFDocument.create();

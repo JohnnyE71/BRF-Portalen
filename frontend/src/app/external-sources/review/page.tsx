@@ -134,7 +134,7 @@ function shortSource(candidate: ExternalSourceCandidateGlobal): string {
 
 export default function ExternalSourceCandidatesReviewPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-8 py-8 text-sm text-slate-500">Laddar…</div>}>
+    <Suspense fallback={<div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8 text-sm text-slate-500">Laddar…</div>}>
       <ExternalSourceCandidatesReviewInner />
     </Suspense>
   );
@@ -395,7 +395,7 @@ function ExternalSourceCandidatesReviewInner() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <Link href="/" className="mb-4 inline-block text-sm text-blue-600 hover:underline">
         ← Tillbaka till översikt
       </Link>

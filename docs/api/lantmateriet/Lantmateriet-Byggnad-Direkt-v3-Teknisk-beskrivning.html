@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1">
+  <link rel="icon" href="/dokument/projects/byggnad-direkt/released/3.0/_scroll_external/other/1e6d68de3c9e/global.logo-api-v2-modificationdate-1370382264000-version-2">
+  <!-- Primary Meta Tags -->
+  <meta name="exp-export-timestamp" content="2026-06-08T09:51:27.389+0200">
+  <meta name="exp-page-id" content="2798356383">
+  <meta name="exp-page-title" content="Teknisk beskrivning">
+  <meta name="exp-page-version" content="1">
+  <meta name="exp-page-scroll-page-id" content="f46c1f585d6032e7f395ad7671ec16b0">
+  <meta name="exp-page-created" content="2026-06-08T09:50:18.192+0200">
+  <meta name="exp-page-last-modified" content="2026-06-08T09:50:18.192+0200">
+  <meta name="exp-page-labels" content="">
+  <meta name="exp-page-context-keys" content="">
+  <meta name="exp-space-key" content="BYGGNADDIR">
+  <meta name="exp-space-title" content="Byggnad Direkt">
+  <!-- Additional Meta Tags -->
+  <meta name="exp-document-id" content="2785284992">
+  <meta name="exp-document-title" content="Byggnad Direkt">
+  <meta name="exp-document-summary" content="">
+  <meta name="exp-version-status" content="">
+  <meta name="exp-version-id" content="d124e59178210f9cad8c8457bf0159db">
+  <meta name="exp-version-name" content="3.0">
+  <meta name="exp-version-description" content="Exporterad 2026-06-08">
+  <meta name="exp-version-date" content="">
+  <meta name="exp-variant-id" content="">
+  <meta name="exp-variant-name" content="">
+  <meta name="exp-variant-description" content="">
+  <meta name="exp-language-code" content="">
+  <meta name="exp-language-name" content="">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/app.css">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/image-dimensions.css">
+  <link href="/dokument/projects/byggnad-direkt/released/3.0/css/custom.css" id="theme-asset-custom-css" rel="stylesheet">
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/custom.js" id="theme-asset-custom-js"></script>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/search.js"></script>
+  <script id="search-worker" type="javascript/worker">
+    onmessage = function(event) {
+        // dispatch events to handling functions
+        var message = event.data;
+
+        if ((message.type === 'setup') && message.baseUrl) {
+            setup(message.baseUrl);
+        }
+
+        if (message.type === 'search-request') {
+            search(message.query);
+        }
+    }
+
+    var searchIndex;
+
+    function setup(baseUrl) {
+        importScripts(
+            baseUrl + 'js/lunr.js',
+            baseUrl + 'js/lunr-index.js',
+            baseUrl + 'js/lunr-data.js'
+        );
+        try {
+            // load lunr-extras if it exists, which contains language-specific files for languages other than english
+            importScripts(baseUrl + 'js/lunr-extras.js');
+        } catch (e) {}
+        searchIndex = lunr.Index.load(lunrIndex);
+    }
+
+    function search(query) {
+        var searchHits = searchIndex.search(query);
+        var results = searchHits.map(function (result) {
+            return lunrData.filter(function (d) {
+                return d.id === result.ref;
+            })[0]
+        });
+        postMessage({ type: 'search-results', results: results, query: query });
+    }
+</script>
+  <title>Teknisk beskrivning</title>
+  <meta name="generator" content="Scroll HTML Exporter / K15t GmbH">
+  <meta name="exp-content-hash" content="4cd98ff2094f5b4a71a743c2c98296348e3f48fe383e9687e28025e29331d305">
+  <link rel="stylesheet" href="/dokument/css/screen-local-optionals.css">
+  <link rel="stylesheet" href="/dokument/css/geotorget.css">
+  <link rel="stylesheet" href="/dokument/css/itm-joker.css">
+  <link rel="stylesheet" href="/dokument/css/dokuwiki.css">
+  <link rel="stylesheet" href="/dokument/css/prism.css">
+ </head>
+ <body id="Tekniskbeskrivning-top" data-pageid="2798356383" data-confluence-editor-version="v1" data-confluence-deployment-type="DATACENTER">
+  <div class="exp-grid-container">
+   <main class="exp-content">
+    <article role="article">
+     <header>
+      <h1 class="article-heading scroll-h1 scroll-original-h1 scroll-relative-h1 scroll-custom-section-heading scroll-document-section-heading" role="heading" data-scroll-heading-rank="1" data-scroll-original-heading-rank="1" data-scroll-relative-heading-rank="1" id="no-src_generated-id-7b2efe5c70901c52e2bf7cecb4c2fb6f417500a4c493167524de3b91a217ca1a"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none"> Teknisk beskrivning </span></h1>
+     </header>
+     <section class="page" id="content" role="main">
+      <div id="main-content" class="wiki-content article-content js-tocBot-content">
+       <h2 id="id-(3.02)Tekniskbeskrivning-Gränssnittsdefinition" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Gränssnittsdefinition</span></h2>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Åtkomstpunkt" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Åtkomstpunkt</span></h3>
+       <p>Verifiering: <span class="nolink"><code><span class="nolink">https://api-ver.lantmateriet.se/distribution/produkter/byggnad/v3</span></code></span></p>
+       <p>Produktion: <span><code><span class="nolink"><span class="nolink">https://api.lantmateriet.se/distribution/produkter/byggnad/v3</span></span></code></span></p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Schema" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Schema</span></h3>
+       <p>XML: <code><span><span class="nolink">http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3/byggnad-3.0.3.xsd</span></span></code></p>
+       <p>JSON:&nbsp;<code><span><span class="nolink">http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3/byggnad-3.0.3.json</span></span></code></p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Format" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Format</span></h3>
+       <p>Data kan hämtas i XML- och JSON-format. Vilket format som önskas anges i HTTP-headern <code>Accept</code> med värdena <code>application/xml</code> eller <code>application/json</code>. I frågor som skickas in med <code>POST</code> ska motsvarande värden anges i headern <code>Content-Type</code>.</p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Referenssystem" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Referenssystem</span></h3>
+       <p>I frågor som accepterar eller svarar med geometrier stöds följande referenssystem:</p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Referenssystem</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>SRID</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 TM</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3006</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 12 00</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3007</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 13 30</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3008</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 14 15</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3012</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 15 00</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3009</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 15 45</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3013</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 16 30</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3010</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 17 15</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3014</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 18 00</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3011</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 18 45</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3015</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 20 15</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3016</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 21 45</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3017</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>SWEREF 99 23 15</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>3018</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Felmeddelande" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Felmeddelande</span></h3>
+       <p>Om ett fel uppstår skickas ett svar med en HTTP-felkod och ett <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-data-fault" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-data-fault">Fault</a>-meddelande.</p>
+       <h2 id="id-(3.02)Tekniskbeskrivning-Sammanfattning" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Sammanfattning</span></h2>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Byggnad" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Byggnad</span></h3>
+       <p>Hämta hela - eller delmängder av - byggnader.</p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Operation</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><code> <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-get-id" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-get-id">GET /{id}</a> </code></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Hämta en byggnad med id.</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><code> <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-post-id" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-post-id">POST /</a> </code></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Hämta en eller flera byggnader med id.</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Referens" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Referens</span></h3>
+       <p>Hämta referenser till byggnader, med etikett och id.</p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Operation</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><code> <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-get-registerenhet" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-get-registerenhet">GET /referens/beror/{id}</a> </code></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Hitta byggnader med registerenhetsid eller gemensamhetsanläggningsid.</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><code> <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-post-geometri" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-post-geometri">POST /referens/geometri</a> </code></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Hitta byggnader med en geometri.</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h3 class="diff-block-target diff-block-context scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3" id="id-(3.02)Tekniskbeskrivning-Hälsokontroll" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Hälsokontroll</span></h3>
+       <p class="diff-block-target diff-block-context">För att kolla om tjänsten är uppe och mår bra.</p>
+       <div class="table-wrap">
+        <table class="relative-table wrapped confluenceTable">
+         <colgroup span="1">
+          <col span="1" style="width: 51.5511%;">
+          <col span="1" style="width: 48.3577%;">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Operation</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><code> <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-get-health" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-get-health">GET /health</a> </code></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Hälsokontroll.</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h2 id="id-(3.02)Tekniskbeskrivning-Operationer" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Operationer</span></h2>
+       <h3 id="id-(3.02)Tekniskbeskrivning-GET/{id}" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-get-id"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">GET /{id}</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Beskrivning" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Beskrivning</span></h4>
+       <p>Hämta en byggnad med id. Delar av byggnaden kan hämtas genom <code>includeData</code>-parametern.</p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Exempel" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h4>
+       <p><code>/12345678-1234-1234-1234-123456789012?includeData=total</code></p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Requestparametrar" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Requestparametrar</span></h4>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Datatyp</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Obligatorisk</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>id</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Byggnadens objektidentitet.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>path</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string (uuid)</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>ja</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>includeData</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Vad i byggnaden som ska hämtas. Flera delmängder kan anges som en kommaseparerad lista. Som default hämtas ingenting. Möjliga värden:</p>
+            <ul>
+             <li><code>basinformation</code> - allt utom ytan och berörkretsen.</li>
+             <li><code>geometri</code> - byggnadens yta.</li>
+             <li><code>berorkrets</code> - registerenheter.</li>
+             <li><code>total</code> - allt utom lägenhet.</li>
+             <li><code>lagenhet</code> - lägenhetsinformation (endast vid nedladdning)</li>
+            </ul>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>query</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string[] (x <span class="json-property-enum" title="Possible values">∈</span> { "basinformation", "geometri", "berorkrets", "total", "lagenhet" })</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>nej</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>srid</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Referenssystem för geometrier. Default: <code>3006</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>query</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>integer</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>nej</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Svar" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Svar</span></h4>
+       <p>Ett <code>ByggnadResponse</code> i form av en GeoJSON eller GML FeatureCollection med byggnader, beroende på vilket format som efterfrågades.</p>
+       <p>
+        <br clear="none">
+       </p>
+       <hr>
+       <p>
+        <br clear="none">
+       </p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-POST/" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-post-id"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">POST /</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Beskrivning.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Beskrivning</span></h4>
+       <p>Hämta en eller flera byggnader med id. 250 id:n kan skickas in i samma fråga. Delar av byggnaden kan hämtas genom <code>includeData</code>-parametern.</p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Exempel.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h4>
+       <p><code>/?includeData=total</code></p>
+       <div class="code-redet">
+        <div class="code-lang">Body, Content-Type: application/xml</div>
+        <pre class="line-numbers language-xml"><code>&lt;IdRequest
+    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"&gt;
+  &lt;id&gt;12345678-1234-1234-1234-123456789012&lt;/id&gt;
+  &lt;id&gt;10000008-cafe-cafe-cafe-100000000002&lt;/id&gt;
+&lt;/IdRequest&gt;</code></pre>
+       </div>
+       <div class="code-redet">
+        <div class="code-lang">Body, Content-Type: application/json</div>
+        <pre class="line-numbers language-js"><code>["12345678-1234-1234-1234-123456789012", "10000008-cafe-cafe-cafe-100000000002"]</code></pre>
+       </div>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Requestparametrar.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Requestparametrar</span></h4>
+       <p><strong>Body:</strong> <code> <span class="confluence-link"><a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-data-idrequest" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-data-idrequest">IdRequest</a></span> </code> <span class="confluence-link"> <span style="color:var(--ds-text,#172b4d);">-</span> </span> ett objekt innehållande en lista med objektidentiteter.</p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Datatyp</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Obligatorisk</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>includeData</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Vad i adressen som ska hämas. Flera delmängder kan anges som en kommaseparerad lista. Som default hämtas ingenting. Möjliga värden:</p>
+            <ul>
+             <li><code>basinformation</code> - allt utom ytan och berörkretsen.</li>
+             <li><code>geometri</code> - byggnadens yta.</li>
+             <li><code>berorkrets</code> - registerenheter.</li>
+             <li><code>total</code> - allt utom lägenhet.</li>
+             <li><code>lagenhet</code> - lägenhetsinformation (endast vid nedladdning)</li>
+            </ul>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>query</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string[] (x <span class="json-property-enum" title="Possible values">∈</span> { "basinformation", "geometri", "berorkrets", "total", "lagenhet" })</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>nej</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>srid</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Referenssystem för geometrier. Default: <code>3006</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>query</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p><span>integer</span></p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>nej</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Svar.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Svar</span></h4>
+       <p>Ett <code>ByggnadResponse</code> i form av en GeoJSON eller GML FeatureCollection med byggnadsreferenser, beroende på vilket format som efterfrågades.</p>
+       <p>
+        <br clear="none">
+       </p>
+       <hr>
+       <p>
+        <br clear="none">
+       </p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-GET/referens/beror/{id}" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-get-registerenhet"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">GET /referens/beror/{id}</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Beskrivning.2" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Beskrivning</span></h4>
+       <p>Hämta referenser till byggnader med en registerenhets eller gemensamhetsanläggnings objektidentitet.</p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Exempel.2" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h4>
+       <p><code>/referens/beror/12345678-1234-1234-1234-123456789012</code></p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Requestparametrar.2" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Requestparametrar</span></h4>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Datatyp</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Obligatorisk</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>id</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Registerenhetens eller gemensamhetsanläggningens id i form av ett UUID.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>path</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string (uuid)</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>ja</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h5 id="id-(3.02)Tekniskbeskrivning-Svar.2" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="5" data-scroll-original-heading-rank="5" data-scroll-relative-heading-rank="5" class="scroll-original-h5 scroll-custom-section-heading scroll-document-section-heading scroll-h5 scroll-relative-h5"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Svar</span></h5>
+       <p>Ett <code>ByggnadsreferensResponse</code> i form av en JSON-array eller XML-lista med byggnadsreferenser, beroende på vilket format som efterfrågades.</p>
+       <p>
+        <br clear="none">
+       </p>
+       <hr>
+       <p>
+        <br clear="none">
+       </p>
+       <h3 id="id-(3.02)Tekniskbeskrivning-POST/referens/geometri" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-post-geometri"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">POST /referens/geometri</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Beskrivning.3" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Beskrivning</span></h4>
+       <p>Hämta referenser till byggnader inom en given geometri.</p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Exempel.3" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h4>
+       <p><code>/referens/geometri</code></p>
+       <div class="code-redet">
+        <div class="code-lang">Body, Content-Type: application/xml</div>
+        <pre class="line-numbers language-xml"><code>&lt;GeometriRequest
+    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"&gt;
+  &lt;Geometri&gt;
+    &lt;gml:Polygon gml:id="ID_8" srsName="urn:ogc:def:crs:EPSG::3006"
+        xmlns:gml="http://www.opengis.net/gml/3.2"&gt;
+      &lt;gml:exterior&gt;
+        &lt;gml:LinearRing&gt;
+          &lt;gml:posList&gt;6728548 618174 6728423 618153 6728395 618270 6728525 618296 6728548 618174&lt;/gml:posList&gt;
+        &lt;/gml:LinearRing&gt;
+      &lt;/gml:exterior&gt;
+    &lt;/gml:Polygon&gt;
+  &lt;/Geometri&gt;
+  &lt;buffer&gt;50&lt;/buffer&gt;
+&lt;/GeometriRequest&gt;</code></pre>
+       </div>
+       <div class="code-redet">
+        <div class="code-lang">Body, Content-Type: application/json</div>
+        <pre class="line-numbers language-js"><code>{
+  "geometri": {
+    "type": "Polygon",
+    "crs": {
+      "type": "name",
+      "properties": {
+        "name": "urn:ogc:def:crs:EPSG::3006"
+      }
+    },
+    "coordinates": [
+      [ [618174, 6728548], [618153, 6728423], [618270, 6728395],
+        [618296, 6728525], [618174, 6728548] ]
+    ]
+  },
+  "buffer": 50
+}</code></pre>
+       </div>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Requestparametrar.3" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Requestparametrar</span></h4>
+       <p><strong>Body:</strong> <code><a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-data-geometrirequest" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-data-geometrirequest">GeometriRequest</a></code>&nbsp;- ett objekt innehållande en geometri i GeoJSON- eller GML-format och eventuellt attributet <code>buffer</code> som kan användas för att utöka området runt geometrin.</p>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Svar.3" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Svar</span></h4>
+       <p>Ett <code>ByggnadsreferensResponse</code> i form av en JSON-array eller XML-lista med byggnadsreferenser, beroende på vilket format som efterfrågades.</p>
+       <p>
+        <br clear="none">
+       </p>
+       <h3 class="diff-block-target diff-block-context scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3" id="id-(3.02)Tekniskbeskrivning-GET/health" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-get-health"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">GET /health</span></h3>
+       <p class="diff-block-target diff-block-context"><strong>Beskrivning</strong></p>
+       <p class="diff-block-target diff-block-context">För att kolla om tjänsten är uppe och mår bra.</p>
+       <p class="diff-block-target diff-block-context"><strong>Exempel</strong></p>
+       <p class="diff-block-target diff-block-context"><code>/health</code></p>
+       <p class="diff-block-target diff-block-context"><strong>Svar</strong></p>
+       <p class="diff-block-target diff-block-context">Ett <a data-scroll-link-type="document" shape="rect" rel="nofollow" data-scroll-target-source-id="2798356383" data-scroll-link-target-source-id="2798356383" href="Teknisk-beskrivning.html#ByggnadDirektv3.0.2tekniskbeskrivning-data-healthresponse" class=" scroll-document-link" data-scroll-link-target="https://wiki.lm.se/spaces/BYGGNADDIR/pages/2798356383/3.0+2+Teknisk+beskrivning#src-2798356383_ByggnadDirektv3.0.2tekniskbeskrivning-data-healthresponse">HealthResponse</a> i form av ett JSON-objekt som anger tjänstens status. OBS! Denna fråga har ingen XML-variant.</p>
+       <h2 id="id-(3.02)Tekniskbeskrivning-Datatyper" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Datatyper</span></h2>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Frågor" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Frågor</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-IdRequest" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-data-idrequest"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">IdRequest</span></h4>
+       <p style="text-align: left;">Hämta byggnad med angiven identifierare. 250 idn kan anges i en fråga.</p>
+       <h5 style="text-align: left;" id="id-(3.02)Tekniskbeskrivning-Properties" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="5" data-scroll-original-heading-rank="5" data-scroll-relative-heading-rank="5" class="scroll-original-h5 scroll-custom-section-heading scroll-document-section-heading scroll-h5 scroll-relative-h5"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Properties</span></h5>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Multiplicitet</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>id</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Byggnadens objektidentitet</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string (uuid)</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>1..*</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h5 id="id-(3.02)Tekniskbeskrivning-Exempel.4" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="5" data-scroll-original-heading-rank="5" data-scroll-relative-heading-rank="5" class="scroll-original-h5 scroll-custom-section-heading scroll-document-section-heading scroll-h5 scroll-relative-h5"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h5>
+       <div class="code-redet">
+        <div class="code-lang">XML</div>
+        <pre class="line-numbers language-xml"><code>&lt;IdRequest
+    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"&gt;
+  &lt;id&gt;12345678-1234-1234-1234-123456789012&lt;/id&gt;
+  &lt;id&gt;10000008-cafe-cafe-cafe-100000000002&lt;/id&gt;
+&lt;/IdRequest&gt;</code></pre>
+       </div>
+       <div class="code-redet">
+        <div class="code-lang">JSON</div>
+        <pre class="line-numbers language-js"><code>["12345678-1234-1234-1234-123456789012", "10000008-cafe-cafe-cafe-100000000002"]</code></pre>
+       </div>
+       <p>
+        <br clear="none">
+       </p>
+       <hr>
+       <h4 id="id-(3.02)Tekniskbeskrivning-GeometriRequest" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-data-geometrirequest"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">GeometriRequest</span></h4>
+       <p><span style="color:var(--ds-text,#172b4d);">Hitta byggnader inom geometri. Vissa begränsningar finns:</span></p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style="text-align: left; width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Begränsning</p>
+           </th>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Maxvärde</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Antal punkter i en<span>&nbsp;</span><code>MultiPoint</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>1 000 st</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Antal brytpunkter i en<span>&nbsp;</span><code>LineString</code><span>&nbsp;</span>eller<span>&nbsp;</span><code>MultiCurve</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>1 000 st</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Antal brytpunkter i en<span>&nbsp;</span><code>Polygon</code><span>&nbsp;</span>eller<span>&nbsp;</span><code>MultiSurface</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>1 000 st</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Längd på en<span>&nbsp;</span><code>LineString</code><span>&nbsp;</span>eller sammanlagd längd på en<span>&nbsp;</span><code>MultiCurve</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>100 000 m</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Area för en<span>&nbsp;</span><code>Polygon</code><span>&nbsp;</span>eller sammanlagd area för en<span>&nbsp;</span><code>MultiSurface</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>1 000 000 m<span>&nbsp;</span><sup>2</sup></p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Omkrets på en<span>&nbsp;</span><code>Polygon</code><span>&nbsp;</span>eller sammanlagd omkrets på en<span>&nbsp;</span><code>MultiSurface</code>.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>200 000 m</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Precision för repeterande koordinatpar</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>0.001</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h5 id="id-(3.02)Tekniskbeskrivning-Properties.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="5" data-scroll-original-heading-rank="5" data-scroll-relative-heading-rank="5" class="scroll-original-h5 scroll-custom-section-heading scroll-document-section-heading scroll-h5 scroll-relative-h5"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Properties</span></h5>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style="text-align: left; width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" style="text-align: left;" class="confluenceTh">
+            <p>Multiplicitet</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Geometri</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>En GML- eller GeoJSON-geometri. GML-geometrier ska följa Lantmäteriets GML 3.2.1-profil.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>geometri</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>1</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>buffer</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>Område runt den angivna geometrin som ska ingå i sökträffen.</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>integer</p>
+           </td>
+           <td colspan="1" rowspan="1" style="text-align: left;" class="confluenceTd">
+            <p>0..1</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h5 id="id-(3.02)Tekniskbeskrivning-Exempel.5" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="5" data-scroll-original-heading-rank="5" data-scroll-relative-heading-rank="5" class="scroll-original-h5 scroll-custom-section-heading scroll-document-section-heading scroll-h5 scroll-relative-h5"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h5>
+       <div class="code-redet">
+        <div class="code-lang">XML</div>
+        <pre class="line-numbers language-xml"><code>&lt;GeometriRequest
+    xmlns="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"&gt;
+  &lt;Geometri&gt;
+    &lt;gml:Polygon gml:id="ID_8" srsName="urn:ogc:def:crs:EPSG::3006"
+        xmlns:gml="http://www.opengis.net/gml/3.2"&gt;
+      &lt;gml:exterior&gt;
+        &lt;gml:LinearRing&gt;
+          &lt;gml:posList&gt;6728548 618174 6728423 618153 6728395 618270 6728525 618296 6728548 618174&lt;/gml:posList&gt;
+        &lt;/gml:LinearRing&gt;
+      &lt;/gml:exterior&gt;
+    &lt;/gml:Polygon&gt;
+  &lt;/Geometri&gt;
+  &lt;buffer&gt;50&lt;/buffer&gt;
+&lt;/GeometriRequest&gt;</code></pre>
+       </div>
+       <div class="code-redet">
+        <div class="code-lang">JSON</div>
+        <pre class="line-numbers language-js"><code>{
+  "geometri": {
+    "type": "Polygon",
+    "crs": {
+      "type": "name",
+      "properties": {
+        "name": "urn:ogc:def:crs:EPSG::3006"
+      }
+    },
+    "coordinates": [
+      [ [618174, 6728548], [618153, 6728423], [618270, 6728395],
+        [618296, 6728525], [618174, 6728548] ]
+    ]
+  },
+  "buffer": 50
+}</code></pre>
+       </div>
+       <h3 class="diff-block-target diff-block-context scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3" id="id-(3.02)Tekniskbeskrivning-Svar.4" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Svar</span></h3>
+       <h4 class="diff-block-target diff-block-context scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4" id="id-(3.02)Tekniskbeskrivning-HealthResponse" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-data-healthresponse"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">HealthResponse</span></h4>
+       <p class="diff-block-target diff-block-context">Anger status för tjänsten.</p>
+       <p class="diff-block-target diff-block-context"><strong>Properties</strong></p>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Multiplicitet</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>up</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Anger status för tjänsten.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>boolean</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>1</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <p>
+        <br clear="none">
+       </p>
+       <p class="diff-block-target diff-block-context"><strong>Exempel</strong></p>
+       <div class="code-redet">
+        <div class="code-lang">JSON</div>
+        <pre class="line-numbers language-js"><code>{"up": true}</code></pre>
+       </div>
+       <pre><br clear="none"></pre>
+       <h2 id="id-(3.02)Tekniskbeskrivning-Felmeddelande.1" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="2" data-scroll-original-heading-rank="2" data-scroll-relative-heading-rank="2" class="scroll-original-h2 scroll-custom-section-heading scroll-document-section-heading scroll-h2 scroll-relative-h2"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Felmeddelande</span></h2>
+       <h3 id="id-(3.02)Tekniskbeskrivning-Fault" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="3" data-scroll-original-heading-rank="3" data-scroll-relative-heading-rank="3" class="scroll-original-h3 scroll-custom-section-heading scroll-document-section-heading scroll-h3 scroll-relative-h3"><span class="confluence-anchor-link" id="id-(3.02)Tekniskbeskrivning-data-fault"></span><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Fault</span></h3>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Properties.2" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Properties</span></h4>
+       <div class="table-wrap">
+        <table class="wrapped confluenceTable" style=" width: 100%;">
+         <colgroup span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+          <col span="1">
+         </colgroup>
+         <thead>
+          <tr>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Namn</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Beskrivning</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Typ</p>
+           </th>
+           <th colspan="1" rowspan="1" class="confluenceTh">
+            <p>Multiplicitet</p>
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>code</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>HTTP-felkod.</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>integer</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>1</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>reason</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Textöversättning av felkod</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>1</p>
+           </td>
+          </tr>
+          <tr>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>errors</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>Mer detaljerad felbeskrivning</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>string</p>
+           </td>
+           <td colspan="1" rowspan="1" class="confluenceTd">
+            <p>0..*</p>
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+       <h4 id="id-(3.02)Tekniskbeskrivning-Exempel.6" data-scroll-heading-rank-offset="1" data-scroll-heading-rank="4" data-scroll-original-heading-rank="4" data-scroll-relative-heading-rank="4" class="scroll-original-h4 scroll-custom-section-heading scroll-document-section-heading scroll-h4 scroll-relative-h4"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none">Exempel</span></h4>
+       <div class="code-redet">
+        <div class="code-lang">XML</div>
+        <pre class="line-numbers language-xml"><code>&lt;Fault
+    xmlns="http://namespace.lantmateriet.se/distribution/produkter/fault/v1"&gt;
+  &lt;code&gt;400&lt;/code&gt;
+  &lt;reason&gt;Bad Request&lt;/reason&gt;
+  &lt;errors&gt;Area is too large! Max is 1000000 - area is 1048076&lt;/errors&gt;
+&lt;/Fault&gt;</code></pre>
+       </div>
+       <div class="code-redet">
+        <div class="code-lang">JSON</div>
+        <pre class="line-numbers language-js"><code>{
+   "code": 400,
+   "reason": "Bad Request",
+   "errors": [
+      "Area is too large! Max is 1000000 - area is 1048076"
+   ]
+}</code></pre>
+       </div>
+      </div>
+     </section>
+    </article>
+   </main>
+   <nav class="exp-sidebar-toc js-tocBot">
+    <!-- content generated by toc.js  -->
+   </nav>
+   <div class="exp-scroll-to-top-container">
+    <a href="/dokument/projects/byggnad-direkt/released/3.0/#Tekniskbeskrivning-top" class="exp-scroll-to-top-link">↑ Back to top</a>
+   </div>
+  </div>
+  <dialog class="exp-lightbox-container" aria-modal="true">
+   <div class="lightbox-toolbar">
+    <button type="button" class="exp-lightbox-close">
+     <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+      <path fill="currentColor" d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+     </svg>
+    </button>
+   </div>
+   <div class="lightbox-content content"></div>
+  </dialog>
+  <template id="exp-lightbox-wrapper-template">
+   <div class="exp-lightbox-wrapper">
+    <div class="exp-lightbox-toggle">
+     <button type="button" class="exp-lightbox-close">
+      <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+       <path fill="currentColor" d="M120-120v-320h80v184l504-504H520v-80h320v320h-80v-184L256-200h184v80H120Z" />
+      </svg>
+     </button>
+    </div>
+   </div>
+  </template>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/tocbot.min.js"></script>
+  <script src="/dokument/js/prism.js"></script>
+ </body>
+</html>

@@ -63,8 +63,15 @@ describe('AgreementsService (integrationstest mot dev-databasen)', () => {
         createdAt: { gte: testRunStartedAt },
       },
     });
+    // BRF-091 DEL "sourceId-reversion"-incidenten: `type` läggs nu till här
+    // (samma typer SourceReference-städningen ovan redan filtrerar på) - se
+    // brf-bolagsverket-compare.service.integration.spec.ts för bakgrunden.
     await prisma.source.deleteMany({
-      where: { references: { none: {} }, createdAt: { gte: testRunStartedAt } },
+      where: {
+        type: { in: ['MANUAL_ENTRY', 'DOCUMENT'] },
+        references: { none: {} },
+        createdAt: { gte: testRunStartedAt },
+      },
     });
     await prisma.$disconnect();
   }, 30000);
@@ -309,5 +316,131 @@ describe('AgreementsService (integrationstest mot dev-databasen)', () => {
 
   it('404 för okänt BRF-id vid listning', async () => {
     await expect(service.listForBrf('does-not-exist')).rejects.toThrow();
+  });
+
+  // -------------------------------------------------------------------
+  // BRF-025A: infrastruktur/ingår-i-avgiften-fälten (additiv komplettering)
+  // -------------------------------------------------------------------
+
+  it('BRF-025A: sparar includedInFee/fiberToProperty/openNetwork som tri-state samt nätägare/kommunikationsoperatör som egna leverantörsroller', async () => {
+    const networkOwner = await prisma.supplier.create({
+      data: { name: `BRF-025A Nätägare ${Date.now()}` },
+    });
+    const commsOperator = await prisma.supplier.create({
+      data: { name: `BRF-025A KO ${Date.now()}` },
+    });
+
+    const agreement = await service.create(testBrfId, { name: 'Fiberavtal' });
+    const updated = await service.createService(agreement.id, {
+      serviceType: 'BROADBAND',
+      supplierId: testSupplierId,
+      includedInFee: true,
+      fiberToProperty: true,
+      openNetwork: false,
+      networkOwnerId: networkOwner.id,
+      communicationsOperatorId: commsOperator.id,
+      source: { dataQuality: 'VERIFIED' },
+    });
+    const broadband = updated.services.find(
+      (s) => s.serviceType === 'BROADBAND',
+    )!;
+    expect(broadband.includedInFee).toBe(true);
+    expect(broadband.fiberToProperty).toBe(true);
+    expect(broadband.openNetwork).toBe(false);
+    expect(broadband.networkOwnerId).toBe(networkOwner.id);
+    expect(broadband.networkOwnerName).toBe(networkOwner.name);
+    expect(broadband.communicationsOperatorId).toBe(commsOperator.id);
+    expect(broadband.communicationsOperatorName).toBe(commsOperator.name);
+
+    const full = await service.findOne(agreement.id);
+    const evidenceFields = full.services[0].fieldEvidence
+      .map((e) => e.fieldName)
+      .sort();
+    expect(evidenceFields).toEqual(
+      [
+        'COMMUNICATIONS_OPERATOR_ID',
+        'FIBER_TO_PROPERTY',
+        'INCLUDED_IN_FEE',
+        'NETWORK_OWNER_ID',
+        'OPEN_NETWORK',
+        'SUPPLIER_ID',
+      ].sort(),
+    );
+    const networkOwnerEvidence = full.services[0].fieldEvidence.find(
+      (e) => e.fieldName === 'NETWORK_OWNER_ID',
+    );
+    expect(networkOwnerEvidence?.valueSupplierName).toBe(networkOwner.name);
+
+    await prisma.supplier.delete({ where: { id: networkOwner.id } });
+    await prisma.supplier.delete({ where: { id: commsOperator.id } });
+  });
+
+  it('BRF-025A: null/utelämnat tri-state-fält lämnas som okänt (null), inte som "nej"', async () => {
+    const agreement = await service.create(testBrfId, {});
+    const updated = await service.createService(agreement.id, {
+      serviceType: 'BROADBAND',
+    });
+    const broadband = updated.services[0];
+    expect(broadband.includedInFee).toBeNull();
+    expect(broadband.fiberToProperty).toBeNull();
+    expect(broadband.openNetwork).toBeNull();
+    expect(broadband.networkOwnerId).toBeNull();
+  });
+
+  it('BRF-025A DEL 22: redigering av ett fält lägger till NY evidens utan att radera den gamla (historik, ingen destruktiv overwrite)', async () => {
+    const agreement = await service.create(testBrfId, {});
+    const created = await service.createService(agreement.id, {
+      serviceType: 'BROADBAND',
+      includedInFee: false,
+      source: { dataQuality: 'VERIFIED' },
+    });
+    const serviceId = created.services[0].id;
+
+    const updated = await service.updateService(serviceId, {
+      includedInFee: true,
+      source: { dataQuality: 'VERIFIED' },
+    });
+    const broadband = updated.services.find((s) => s.id === serviceId)!;
+    expect(broadband.includedInFee).toBe(true); // huvudfältet reflekterar senaste värdet
+
+    const full = await service.findOne(agreement.id);
+    const includedInFeeEvidence = full.services[0].fieldEvidence.filter(
+      (e) => e.fieldName === 'INCLUDED_IN_FEE',
+    );
+    // BÅDA evidensraderna finns kvar (append-only) - den gamla (false) raderas aldrig.
+    expect(includedInFeeEvidence).toHaveLength(2);
+    expect(includedInFeeEvidence.map((e) => e.valueBool).sort()).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('BRF-025A DEL 21: manuell registrering utan explicit dataQuality defaultar till VERIFIED (etablerad projektprincip - se SourceInputDto)', async () => {
+    const agreement = await service.create(testBrfId, {});
+    const updated = await service.createService(agreement.id, {
+      serviceType: 'BROADBAND',
+      groupAgreement: true,
+      source: {}, // ingen dataQuality angiven
+    });
+    const full = await service.findOne(agreement.id);
+    const groupAgreementEvidence = full.services[0].fieldEvidence.find(
+      (e) => e.fieldName === 'GROUP_AGREEMENT',
+    );
+    expect(groupAgreementEvidence?.dataQuality).toBe('VERIFIED');
+    void updated;
+  });
+
+  it('BRF-025A DEL 21: en explicit UNKNOWN-dataQuality registreras UNVERIFIED-liknande (kräver granskning) istället för att auto-bli VERIFIED', async () => {
+    const agreement = await service.create(testBrfId, {});
+    await service.createService(agreement.id, {
+      serviceType: 'BROADBAND',
+      groupAgreement: true,
+      source: { dataQuality: 'UNKNOWN' },
+    });
+    const full = await service.findOne(agreement.id);
+    const groupAgreementEvidence = full.services[0].fieldEvidence.find(
+      (e) => e.fieldName === 'GROUP_AGREEMENT',
+    );
+    expect(groupAgreementEvidence?.dataQuality).toBe('UNKNOWN');
   });
 });

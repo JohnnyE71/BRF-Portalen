@@ -5,6 +5,7 @@ import { BolagsverketApiError } from './http/bolagsverket-api.errors';
 import { BolagsverketOrganisation } from './dto/bolagsverket-organisation.dto';
 import { mapBolagsverketOrganisation } from './mapping/organisation-mapper';
 import { normalizeOrgNumberDigits } from '../document-discovery/providers/org-number-match';
+import { isSafeDocumentId } from './documents/bolagsverket-document-list.contract';
 
 /**
  * Högnivå-klient: det enda BRF-Portalen-kod utanför denna mapp normalt ska
@@ -20,6 +21,14 @@ import { normalizeOrgNumberDigits } from '../document-discovery/providers/org-nu
  * signalerar NOT_FOUND via ett tomt fält i ett 200-svar, inte via HTTP 404).
  */
 const ORGANISATION_LOOKUP_PATH = '/organisationer';
+/**
+ * BRF-110: verifierade mot den officiella OpenAPI-definitionen för samma
+ * API-produkt (se documents/bolagsverket-document-list.contract.ts och
+ * contracts/vardefulla-datamangder-v1.openapi.json). Samma scope som
+ * organisationsuppslaget.
+ */
+const DOCUMENT_LIST_PATH = '/dokumentlista';
+const DOCUMENT_FETCH_PATH_PREFIX = '/dokument/';
 
 export class BolagsverketClientService {
   constructor(
@@ -76,6 +85,46 @@ export class BolagsverketClientService {
     return mapBolagsverketOrganisation(
       normalized,
       first as Record<string, unknown>,
+    );
+  }
+
+  /**
+   * BRF-110: POST /dokumentlista - RÅTT svar (tolkas av
+   * `parseDokumentlistaSvar()` i contract-modulen, så kontraktslogiken
+   * förblir ren och testbar utan nätverk). Kostar exakt ETT anrop oavsett
+   * hur många räkenskapsår svaret täcker.
+   */
+  async listAnnualReportDocumentsRaw(
+    organisationNumber: string,
+  ): Promise<unknown> {
+    const normalized = normalizeOrgNumberDigits(organisationNumber);
+    if (normalized.length !== 10) {
+      throw new BolagsverketApiError(
+        'UNEXPECTED_RESPONSE',
+        `"${organisationNumber}" är inte ett giltigt 10-siffrigt organisationsnummer.`,
+      );
+    }
+    return this.httpClient.postJson(DOCUMENT_LIST_PATH, {
+      identitetsbeteckning: normalized,
+    });
+  }
+
+  /**
+   * BRF-110: GET /dokument/{dokumentId} -> application/zip. Dokument-id:t
+   * används ENBART som ett path-segment enligt kontraktet, efter en
+   * konservativ teckenkontroll (sprintkrav 38) - aldrig en fri URL.
+   */
+  async fetchAnnualReportDocument(
+    dokumentId: string,
+  ): Promise<{ bytes: Buffer; contentType: string | null; status: number }> {
+    if (!isSafeDocumentId(dokumentId)) {
+      throw new BolagsverketApiError(
+        'INVALID_REQUEST',
+        'Dokument-id:t innehåller tecken som inte tillåts i en sökväg.',
+      );
+    }
+    return this.httpClient.getBinary(
+      `${DOCUMENT_FETCH_PATH_PREFIX}${encodeURIComponent(dokumentId)}`,
     );
   }
 }

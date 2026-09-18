@@ -41,7 +41,11 @@ import { BoardRole, VerificationStatus } from '../../generated/prisma/client';
  * regel grundad i föreningsstruktur - ingen gissning/statistik.
  */
 
-const SINGLE_OCCUPANCY_ROLES: ReadonlySet<BoardRole> = new Set([
+// BRF-049: exporterad (var tidigare privat) - board-apply-eligibility.ts
+// behöver SAMMA regel för att avgöra om "en annan namngiven person har
+// redan denna roll" är en äkta konflikt eller helt normalt (flera samtidiga
+// ledamöter/suppleanter).
+export const SINGLE_OCCUPANCY_ROLES: ReadonlySet<BoardRole> = new Set([
   BoardRole.ORDFORANDE,
   BoardRole.VICE_ORDFORANDE,
   BoardRole.KASSOR,

@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "BrfPopulationSource" ADD VALUE 'SCB_BUSINESS_REGISTRY';

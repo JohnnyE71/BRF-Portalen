@@ -1,5 +1,6 @@
 import { BoardRole } from '../../generated/prisma/client';
 import { ContentBlock, PageLink } from './page-content-parser';
+import { MANAGING_AGENT_WORDS_LOWERCASE } from './managing-agent-words';
 
 /**
  * Ren, deterministisk styrelse-/kontaktextraktion (BRF-015, förbättrad i
@@ -15,6 +16,18 @@ export interface ExtractedBoardMember {
   role: BoardRole;
   /** Originaltexten källan använde för rollen (t.ex. "Styrelseordförande"), se BRF-016 §4. */
   roleSourceText: string;
+  /**
+   * BRF-021C DEL 8: e-post EXPLICIT samlokaliserad med DETTA namn+roll i
+   * SAMMA block (t.ex. "Anna Andersson, ordförande, anna@brf.se") - `null`
+   * om inget sådant hittades. Sätts ENDAST när blocket beskriver EN enda
+   * person (se extractBoardMembers) - en adress i ett block med FLERA namn
+   * (t.ex. "Anna och Peter, styrelsen@brf.se") är inte entydigt kopplad till
+   * någon av dem och lämnas därför alltid `null` här (hamnar istället som en
+   * BRF_GENERAL/BOARD_ROLE-kontakt, se board-contact.service.ts).
+   */
+  email?: string | null;
+  /** Samma samlokaliseringsprincip som `email`. */
+  phone?: string | null;
 }
 
 // ---------------------------------------------------------------------
@@ -59,11 +72,64 @@ const MAX_NAME_WORDS = 3;
 // godkänd som namn. "BRF" är en organisatorisk förkortning som ALDRIG kan
 // vara en del av ett personnamn - en hård, domän-grundad regel (inte en
 // gissning/heuristik) som utesluter segmentet oavsett källa.
-const NON_NAME_WORDS = new Set(['brf']);
+//
+// BRF-045 DEL 1-2: samma princip utökad med de kanoniska förvaltarnamnen
+// (`MANAGING_AGENT_WORDS`, delad källa - se den filens kommentar för
+// varför). Konkret, bekräftat fynd som saknade detta skydd: HSB Brf
+// Kallkällan i Göteborgs årsredovisning 2024 innehåller den sammansatta
+// termen "HSB-ledamot" (en styrelseledamot utsedd av HSB - en legitim
+// svensk BRF-term). `NAME_THEN_ROLE_PATTERN` nedan tillåter ETT
+// BINDESTRECK som namn/roll-avgränsare, vilket gjorde att bindestrecket
+// I "HSB-ledamot" felaktigt tolkades som separatorn - "HSB" hamnade sist
+// i det fångade namnet ("Johannes Wikhede HSB"), och utan detta skydd
+// klarade det ordräkningen (3 "riktiga" ord) och validerades felaktigt
+// som ett namn. Verifierat direkt i produktionsdatabasen innan fixen.
+//
+// BRF-046 DEL 5/6: samma princip, verklig, privacy-relevant falsk positiv
+// från pilotens webbcrawl (Brf Matrosen, matrosen.se/organisation/styrelsen/).
+// Sidans faktiska text: "Anders Hammarstrand - Kassör. sekreterare\nBåtsman
+// Kapers Gata 78\nE-post: ...". Ett dubblerat/felformulerat rollord
+// ("sekreterare" direkt efter "Kassör.") gjorde att `ROLE_THEN_NAME_PATTERN`
+// (som tillåter radbrytning i namnfångsten) i praktiken fångade nästa rad -
+// personens EGEN GATUADRESS ("Båtsman Kapers Gata 78", tre kapitaliserade
+// ord utan siffran) - som om det vore ett namn. Detta är INTE bara en
+// precisionsbugg utan en konkret överträdelse av DEL 5:s uttryckliga
+// personuppgiftsgräns ("Samla inte: ... privata adresser") - raden
+// raderades omedelbart efter upptäckt (se sprintrapporten). Svenska
+// gatu-/adressord läggs därför till samma denylist - ingen legitim
+// efternamn är ett rent gatu-ord.
+const STREET_SUFFIX_WORDS = [
+  'gata',
+  'gatan',
+  'väg',
+  'vägen',
+  'gränd',
+  'gränden',
+  'stig',
+  'stigen',
+  'allé',
+  'allén',
+  'plan',
+  'planen',
+  'torg',
+  'torget',
+  'backe',
+  'backen',
+];
+const NON_NAME_WORDS = new Set([
+  'brf',
+  ...MANAGING_AGENT_WORDS_LOWERCASE,
+  ...STREET_SUFFIX_WORDS,
+]);
 
 function isCapitalizedWord(word: string): boolean {
   // Tillåter bindestreck (Lars-Erik) - hela ordet ska vara ETT kapitaliserat token.
-  return /^[A-ZÅÄÖ][a-zåäöA-ZÅÄÖ-]*$/.test(word);
+  // BRF-021B3 §8: utökad med några ytterligare vanliga svenska/nordiska
+  // namntecken (é/è/á/à/ü, t.ex. "Petersén") utöver å/ä/ö - ENDAST en
+  // bredare TECKENKLASS (accepterar fler redan-existerande tecken i
+  // källtexten), aldrig en stavningskorrigering av vad dokumentet faktiskt
+  // innehåller.
+  return /^[A-ZÅÄÖ][a-zåäöéèáàüA-ZÅÄÖÉÈÁÀÜ-]*$/.test(word);
 }
 
 function isNameParticle(word: string): boolean {
@@ -152,14 +218,40 @@ export function splitPersonNames(input: {
 // normaliseras till.
 // ---------------------------------------------------------------------
 
+// BRF-048 DEL 12: plural-former tillagda (kassörer/suppleanter/ledamöter/
+// revisorer) - en verklig, bekräftad bugg hittades i en 80-BRF-kontrollerad
+// discoverykörning (brflavetten.se/?page=styrelse): rollrubriken "Ledamöter"
+// (plural, oregelbunden svensk böjning o->ö) matchade INTE `ROLE_CORE`s
+// singularform "ledamot" alls - varken i det strikt ankrade
+// `ROLE_ONLY_PATTERN` (rollkontext-rubrik) eller `ROLE_THEN_NAME_PATTERN`.
+// Följden: rollrubriken "Ledamöter" föll igenom ALLA extraktionssteg utan
+// att nollställa den redan aktiva rollkontexten ("Sekreterare") - tre
+// EGENTLIGA ledamöter (Ida Vey, Christina Lindberg, Kent Antonsson) ärvde
+// därför felaktigt SEKRETERARE-rollen från föregående rollrubrik. Samma
+// strikta ankring (`^...$` i ROLE_ONLY_PATTERN, ingen suffix-wildcard i
+// ROLE_TOKEN_SOURCE) hade identiskt drabbat "Suppleanter"/"Revisorer"/
+// "Kassörer" (samtliga regelbundna svenska pluraler) - fixat konsekvent
+// för alla fyra, inte bara det ena bekräftade fallet.
 const ROLE_CORE =
-  '(?:ordf[oö]rande|kass[oö]r|sekreterare|suppleant|ledamot|revisor|valberedning)';
+  '(?:ordf[oö]rande|kass[oö]r(?:er)?|sekreterare|suppleant(?:er)?|ledamot|ledam[oö]ter|revisor(?:er)?|valberedning)';
+// BRF-046 DEL 5/6: verkligt, bekräftat fynd (faxefjall.se/styrelsen/,
+// pilotens webbcrawl) - texten "Catarina Backgård, Ordförande
+// valberedningen" beskriver valberedningens EGEN ordförande, inte
+// styrelsens. Utan detta tillägg fångade `[a-zA-ZåäöÅÄÖ]*${ROLE_CORE}`
+// (som INTE tillåter mellanslag i prefix-teckenklassen) bara "Ordförande"
+// och tappade " valberedningen" helt - vilket felaktigt gav BoardRole
+// ORDFORANDE (styrelsens ordförande) istället för VALBEREDNING. Detta
+// EGNA, tidigare alternativet måste stå FÖRE de andra i alternerings-
+// listan (regex `|` provar i ordning, och den generella "vice\s*ROLE_CORE"
+// eller `${ROLE_CORE}` ensam skulle annars matcha kortare och vinna
+// först).
+const ROLE_CORE_VALBEREDNING_ORDFORANDE = `${ROLE_CORE}\\s+(?:i\\s+)?valberedningen`;
 // Tillåter ett hopskrivet svenskt prefix (t.ex. "styrelse" i
 // "styrelseordförande") ELLER "vice ordförande" som egen fras - men INTE
 // ett separat föregående ord (se filkommentar i extractManagingAgent-stil:
 // "styrelsens ordförande" fångar bara "ordförande", inte hela frasen,
 // eftersom mellanslag inte ingår i prefix-teckenklassen).
-const ROLE_TOKEN_SOURCE = `(vice\\s*${ROLE_CORE}|[a-zA-ZåäöÅÄÖ]*${ROLE_CORE})`;
+const ROLE_TOKEN_SOURCE = `(${ROLE_CORE_VALBEREDNING_ORDFORANDE}|vice\\s*${ROLE_CORE}|[a-zA-ZåäöÅÄÖ]*${ROLE_CORE})`;
 const ROLE_TOKEN_PATTERN = new RegExp(ROLE_TOKEN_SOURCE, 'i');
 const ROLE_ONLY_PATTERN = new RegExp(`^${ROLE_TOKEN_SOURCE}\\s*[:\\-]?$`, 'i');
 
@@ -176,8 +268,9 @@ const ROLE_ONLY_PATTERN = new RegExp(`^${ROLE_TOKEN_SOURCE}\\s*[:\\-]?$`, 'i');
 // eftersom "E-post" inte validerar som namn. Den negativa lookaheaden
 // `(?!\n[^\n]*:)` stoppar segmentet INNAN en ny "\nnågotord:"-rad påbörjas -
 // en strukturell, deterministisk gräns (ingen gissning om innehållet).
+// BRF-021B3 §8: samma utökade teckenklass som isCapitalizedWord() (é/è/á/à/ü).
 const RAW_NAME_SEGMENT_SOURCE =
-  '([A-ZÅÄÖ](?:(?!\\n[^\\n]*:)[A-Za-zÅÄÖåäö&,;/\\n -]){0,80})';
+  '([A-ZÅÄÖ](?:(?!\\n[^\\n]*:)[A-Za-zÅÄÖåäöéèáàüÉÈÁÀÜ&,;/\\n -]){0,80})';
 
 const ROLE_THEN_NAME_PATTERN = new RegExp(
   `${ROLE_TOKEN_SOURCE}\\s*[:\\-]?\\s*${RAW_NAME_SEGMENT_SOURCE}`,
@@ -190,14 +283,31 @@ const NAME_THEN_ROLE_PATTERN = new RegExp(
 
 function roleFromText(text: string): BoardRole | null {
   const t = text.toLowerCase();
+  // BRF-046 DEL 5/6: "valberedning" kollas FÖRST, oavsett vilket annat
+  // rollord som råkar stå i samma fångade text (t.ex. "Ordförande
+  // valberedningen") - ett omnämnande av valberedningen gör ALLTID att
+  // fyndet gäller valberedningen, aldrig styrelsen, oavsett ordordning.
+  if (/valberedning/.test(t)) return BoardRole.VALBEREDNING;
+  // BRF-048 DEL 12: samma "kollas FÖRST"-princip som valberedning ovan -
+  // ett verkligt, bekräftat fynd (brflavetten.se/?page=styrelse) visade att
+  // "Revisorssuppleant" (revisorns EGEN suppleant, en revisionsroll - inte
+  // en styrelseroll) annars föll igenom till den generella
+  // suppleant-kontrollen nedan (prefixet "Revisorss" absorberas av
+  // ROLE_TOKEN_SOURCE:s ordagranna prefix-wildcard) och felaktigt gav
+  // BoardRole SUPPLEANT - en styrelsesuppleant-roll personen ALDRIG haft.
+  // Mappas till REVISOR (redan uteslutet från BoardMember, se
+  // board-contact.service.ts DEL 4) - samma "hellre inget fynd"-utfall som
+  // en vanlig revisor.
+  if (/revisorssuppleant/.test(t)) return BoardRole.REVISOR;
   if (/vice\s*ordf[oö]rande/.test(t)) return BoardRole.VICE_ORDFORANDE;
   if (/ordf[oö]rande/.test(t)) return BoardRole.ORDFORANDE;
   if (/kass[oö]r/.test(t)) return BoardRole.KASSOR;
   if (/sekreterare/.test(t)) return BoardRole.SEKRETERARE;
   if (/suppleant/.test(t)) return BoardRole.SUPPLEANT;
-  if (/ledamot/.test(t)) return BoardRole.LEDAMOT;
+  // BRF-048 DEL 12: "ledamöter" (oregelbunden plural, o->ö) delar INGEN
+  // gemensam textsträng med singularen "ledamot" - måste kollas separat.
+  if (/ledamot|ledam[oö]ter/.test(t)) return BoardRole.LEDAMOT;
   if (/revisor/.test(t)) return BoardRole.REVISOR;
-  if (/valberedning/.test(t)) return BoardRole.VALBEREDNING;
   return null;
 }
 
@@ -210,21 +320,67 @@ interface RoleContext {
 
 const MAX_ROLE_CONTEXT_PROPAGATION_BLOCKS = 20;
 
+// BRF-021C DEL 8/9: samma mönster som generic-field-extractor.ts's
+// extractEmail/extractPhone (medvetet INTE importerat därifrån - den filen
+// söker sidan-övergripande, den här ENDAST inom ett redan avgränsat block).
+//
+// BRF-048 DEL 9: toppdomänen (efter sista punkten) begränsad till GEMENA
+// bokstäver - en verklig, bekräftad extraktionsartefakt hittades i en
+// 80-BRF-kontrollerad discoverykörning: block-texten "styrelsen@37an.net
+// Brev ..." (utan mellanslag mellan domän och nästa etikett i den
+// hopklumpade textnoden) gjorde att `[a-zA-Z]{2,}` (obegränsad, skiftlägs-
+// okänslig) girigt även åt upp följande ord ("Brev"/"Telefon") som om det
+// vore en del av toppdomänen - "styrelsen@37an.netBrev". Riktiga toppdomäner
+// skrivs genomgående gement i skrapad text - en versal DIREKT efter ett
+// redan giltigt toppdomänsmönster är alltid en signal att nästa etikett-ord
+// börjar, aldrig en del av adressen. Verifierat mot HELA databasen (151
+// lagrade kontakt-e-postadresser): 0 legitima adresser hade en versal i
+// toppdomänsdelen - samtliga 4 befintliga träffar var bekräftade artefakter
+// av exakt detta mönster.
+const CO_LOCATED_EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}/;
+const CO_LOCATED_PHONE_PATTERN =
+  /\b0\d{1,3}[-\s]?\d{2,3}[-\s]?\d{2}[-\s]?\d{2}\b/;
+
+/**
+ * BRF-021C DEL 8: söker EFTER en e-post/telefon inom EXAKT samma blocktext
+ * som ett namn+roll-fynd kom från - detta är den konkreta, deterministiska
+ * tolkningen av "källan själv gör kopplingen tydlig" (aldrig hela sidans
+ * text, aldrig ett angränsande block).
+ */
+function extractCoLocatedContact(blockText: string): {
+  email: string | null;
+  phone: string | null;
+} {
+  const email = blockText.match(CO_LOCATED_EMAIL_PATTERN)?.[0] ?? null;
+  const phone = blockText.match(CO_LOCATED_PHONE_PATTERN)?.[0] ?? null;
+  return { email, phone };
+}
+
 function pushAll(
   results: ExtractedBoardMember[],
   seen: Set<string>,
   names: string[],
   role: BoardRole,
   sourceText: string,
+  // BRF-021C DEL 8: satt av anroparen ENDAST när `names.length === 1` - se
+  // ExtractedBoardMember.email-kommentaren för varför en lista med flera
+  // namn aldrig får en personbunden kontakt här.
+  coLocated?: { email: string | null; phone: string | null },
 ) {
   for (const name of names) {
     const key = `${name.trim().toLowerCase()}|${role}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    // BRF-016s befintliga tester jämför med toEqual() mot objekt UTAN
+    // email/phone-nycklar alls - `?? undefined` (inte `?? null`) gör att
+    // Jests toEqual (som behandlar en `undefined`-nyckel som frånvarande)
+    // fortsätter matcha dem oförändrat när inget samlokaliserat fynd finns.
     results.push({
       name: name.trim(),
       role,
       roleSourceText: sourceText.trim(),
+      email: coLocated?.email ?? undefined,
+      phone: coLocated?.phone ?? undefined,
     });
   }
 }
@@ -242,21 +398,62 @@ export function extractBoardMembers(
   const results: ExtractedBoardMember[] = [];
   const seen = new Set<string>();
   let roleContext: RoleContext | null = null;
+  // BRF-047 DEL 1-2: en BARA namnliknande block (inget eget rollord) som
+  // INTE står under en redan aktiv rollkontext hålls kvar EN iteration i
+  // väntan på att NÄSTA block visar sig vara en ren rollrubrik ("Namn"
+  // omedelbart följt av "Roll" i SEPARATA block, t.ex. HTML-listor där
+  // varje person har ett eget <p>-block före sitt eget rollblock).
+  //
+  // Konkret, bekräftat fynd (tre verkliga, oberoende webbplatser -
+  // brflarjedalen.se, linne4145.se, breitenfeld.se): utan detta gav den
+  // befintliga rollkontexten (avsedd för "rollrubrik FÖLJT AV flera namn",
+  // t.ex. Valberedning-listan nedan) motsatt effekt på denna layout -
+  // rollen från block N+1 tillskrevs istället block N+2 (nästa persons
+  // namn), vilket förskjuter VARJE roll ett steg och tappar DEN FÖRSTA
+  // personen helt (inget rollblock föregår hen). Exempel: Brf Lärjedalen
+  // tappade sin riktige ordförande Babis Faltsetas helt och visade Cristi
+  // Feraru (egentligen vice ordförande) som ordförande istället.
+  //
+  // Kopplingen är MEDVETET strikt (endast omedelbart föregående block) -
+  // ett block som varken är namn eller roll rensar `pendingName` (se
+  // slutet av loopen). Detta matchar exakt de tre bekräftade fallens
+  // struktur och gissar aldrig en koppling över ett mellanliggande block.
+  let pendingName: { names: string[]; matchText: string } | null = null;
+  // BRF-048 DEL 12: ett verkligt, bekräftat fynd (gbghus14.se/?page_id=195)
+  // visade att en del sidor renderar VARJE namn- och rollblock TVÅ GÅNGER i
+  // rad (troligen ett responsivt/tillgänglighets-dubblat markup-mönster,
+  // t.ex. "Henrik Rydbeck","Henrik Rydbeck","Ordförande","Ordförande" - fyra
+  // block för EN person). Utan denna spärr parade `pendingName`-mekaniken
+  // (BRF-047) korrekt det FÖRSTA namn/roll-paret, men den DUBBLERADE
+  // rollrubriken (block 2 av 2) triggade sedan ANDRA grenen ("ingen väntande
+  // namn - sätt rollkontext framåt") istället för att bara ignoreras - vilket
+  // startade om exakt samma förskjutningsbugg BRF-047 redan fixat, fast
+  // orsakad av dubblering istället för ren sekvens. Ett block vars text är
+  // EXAKT identisk med det OMEDELBART föregående blockets text bär ingen ny
+  // information och hoppas därför över helt (som om det inte fanns) - rör
+  // varken `pendingName`, `roleContext` eller dess `blocksSince`-räknare.
+  let previousMatchText: string | null = null;
 
   for (const block of blocks) {
-    if (roleContext) {
-      roleContext.blocksSince += 1;
-      if (roleContext.blocksSince > MAX_ROLE_CONTEXT_PROPAGATION_BLOCKS) {
-        roleContext = null;
-      }
-    }
-
     // Radbrytnings-medveten text (källans egna radbrytningar OCH <br>
     // bevarade som "\n") - `block.text` har kollapsat bort dem helt, vilket
     // annars gör "Namn<br>Namn" omöjligt att skilja från "Namn Namn" (se
     // BRF-016 §2). Motsvarar `block.text` när blocket bara har en rad.
     const matchText =
       block.lines.length > 0 ? block.lines.join('\n') : block.text;
+    const trimmedMatchText = matchText.trim();
+
+    if (trimmedMatchText.length > 0 && trimmedMatchText === previousMatchText) {
+      continue;
+    }
+    previousMatchText = trimmedMatchText.length > 0 ? trimmedMatchText : null;
+
+    if (roleContext) {
+      roleContext.blocksSince += 1;
+      if (roleContext.blocksSince > MAX_ROLE_CONTEXT_PROPAGATION_BLOCKS) {
+        roleContext = null;
+      }
+    }
 
     // 1) Label/value-struktur (dt/dd, th/td) - säkrast.
     if (block.label && ROLE_TOKEN_PATTERN.test(block.label.trim())) {
@@ -268,7 +465,10 @@ export function extractBoardMembers(
           linkTexts: block.linkTexts,
         });
         if (names.length > 0) {
-          pushAll(results, seen, names, role, roleMatch[0]);
+          const coLocated =
+            names.length === 1 ? extractCoLocatedContact(matchText) : undefined;
+          pushAll(results, seen, names, role, roleMatch[0], coLocated);
+          pendingName = null;
           continue;
         }
       }
@@ -284,7 +484,10 @@ export function extractBoardMembers(
           linkTexts: block.linkTexts,
         });
         if (names.length > 0) {
-          pushAll(results, seen, names, role, roleFirst[1]);
+          const coLocated =
+            names.length === 1 ? extractCoLocatedContact(matchText) : undefined;
+          pushAll(results, seen, names, role, roleFirst[1], coLocated);
+          pendingName = null;
           continue;
         }
       }
@@ -300,19 +503,44 @@ export function extractBoardMembers(
           linkTexts: block.linkTexts,
         });
         if (names.length > 0) {
-          pushAll(results, seen, names, role, nameFirst[2]);
+          const coLocated =
+            names.length === 1 ? extractCoLocatedContact(matchText) : undefined;
+          pushAll(results, seen, names, role, nameFirst[2], coLocated);
+          pendingName = null;
           continue;
         }
       }
     }
 
-    // 4) Ett block som ENDAST innehåller en rollrubrik (t.ex. "Valberedning")
-    //    sätter kontext för efterföljande namnliknande block.
+    // 4) Ett block som ENDAST innehåller en rollrubrik (t.ex. "Valberedning").
     const roleOnlyMatch = matchText.trim().match(ROLE_ONLY_PATTERN);
     if (roleOnlyMatch) {
       const role = roleFromText(roleOnlyMatch[1]);
       if (role) {
-        roleContext = { role, sourceText: roleOnlyMatch[1], blocksSince: 0 };
+        if (pendingName) {
+          // BRF-047: omedelbart föregående block var ett rent namn - denna
+          // rollrubrik hör till DET namnet (Namn-block följt av eget
+          // Roll-block), inte till block som kommer EFTER denna rubrik.
+          // Sätter INTE roleContext framåt - kopplingen är redan löst 1:1.
+          const coLocated =
+            pendingName.names.length === 1
+              ? extractCoLocatedContact(pendingName.matchText)
+              : undefined;
+          pushAll(
+            results,
+            seen,
+            pendingName.names,
+            role,
+            roleOnlyMatch[1],
+            coLocated,
+          );
+          pendingName = null;
+          roleContext = null;
+        } else {
+          // Ingen väntande namn - klassisk "rollrubrik FÖLJT AV flera namn"
+          // (t.ex. Valberedning-listan) - sätter kontext framåt som förut.
+          roleContext = { role, sourceText: roleOnlyMatch[1], blocksSince: 0 };
+        }
         continue;
       }
     }
@@ -326,10 +554,38 @@ export function extractBoardMembers(
         linkTexts: block.linkTexts,
       });
       if (names.length > 0) {
-        pushAll(results, seen, names, roleContext.role, roleContext.sourceText);
+        const coLocated =
+          names.length === 1 ? extractCoLocatedContact(matchText) : undefined;
+        pushAll(
+          results,
+          seen,
+          names,
+          roleContext.role,
+          roleContext.sourceText,
+          coLocated,
+        );
+        pendingName = null;
         continue;
       }
     }
+
+    // 6) Inget rollkontext aktivt - om blocket SJÄLVT bara är ett namn
+    //    (inget eget rollord), håll det som väntande i EXAKT en iteration
+    //    för att kunna paras bakåt med en omedelbart följande rollrubrik
+    //    (steg 4 ovan). Se filkommentaren vid `pendingName`-deklarationen.
+    if (!roleContext) {
+      const names = splitPersonNames({
+        text: matchText,
+        linkTexts: block.linkTexts,
+      });
+      if (names.length > 0) {
+        pendingName = { names, matchText };
+        continue;
+      }
+    }
+
+    // Blocket matchade inget alls - bryter en ev. namn/roll-angränsning.
+    pendingName = null;
   }
 
   return results;
@@ -342,6 +598,10 @@ const BOARD_CONTACT_FOLLOW_KEYWORDS = [
   'kontakta oss',
   'organisation',
   'om föreningen',
+  // BRF-021C DEL 5: två ytterligare sidtyper sprintuppdraget uttryckligen
+  // efterfrågar utöver BRF-016s ursprungliga lista.
+  'förvaltning',
+  'förtroendevalda',
 ];
 
 /**

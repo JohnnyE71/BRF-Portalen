@@ -1,6 +1,9 @@
 import { DocumentType } from '../../../generated/prisma/client';
 import {
+  containsManagementReportKeyword,
+  detectDocumentType,
   detectFineDocumentCategory,
+  looksLikeDocumentLinkText,
   scoreCandidate,
 } from './candidate-scoring';
 
@@ -248,5 +251,69 @@ describe('scoreCandidate', () => {
       );
       expect(annualReport.fineCategory).toBeUndefined();
     });
+  });
+
+  describe('BRF-026A DEL 3/13: MANAGEMENT_REPORT - egen dokumenttyp, men ANNUAL_REPORT vinner alltid vid konflikt', () => {
+    it('en fristående förvaltningsberättelse-länk klassificeras MANAGEMENT_REPORT', () => {
+      expect(detectDocumentType('forvaltningsberattelse-2025.pdf')).toBe(
+        DocumentType.MANAGEMENT_REPORT,
+      );
+      expect(detectDocumentType('Förvaltningsberättelse 2025')).toBe(
+        DocumentType.MANAGEMENT_REPORT,
+      );
+    });
+
+    it('DEL 13: en text som nämner BÅDA orden klassificeras ALLTID ANNUAL_REPORT, aldrig MANAGEMENT_REPORT', () => {
+      expect(
+        detectDocumentType(
+          'Årsredovisning med förvaltningsberättelse 2025.pdf',
+        ),
+      ).toBe(DocumentType.ANNUAL_REPORT);
+    });
+
+    it('containsManagementReportKeyword känner igen kortformer utan diakritiska tecken', () => {
+      expect(
+        containsManagementReportKeyword('forvaltningsberattelse.pdf'),
+      ).toBe(true);
+      expect(containsManagementReportKeyword('en helt vanlig sida')).toBe(
+        false,
+      );
+    });
+
+    it('scoreCandidate ger MANAGEMENT_REPORT samma icke-ANNUAL_REPORT-poängbonus som övriga typer', () => {
+      const result = scoreCandidate({
+        ...BASE,
+        linkText: 'Förvaltningsberättelse',
+        fileName: 'forvaltningsberattelse-2025.pdf',
+      });
+      expect(result.suggestedDocumentType).toBe(DocumentType.MANAGEMENT_REPORT);
+    });
+  });
+});
+
+describe('looksLikeDocumentLinkText (BRF-140 STEG 7)', () => {
+  it('känner igen redan kända årsredovisnings-/förvaltningsberättelsenyckelord', () => {
+    expect(looksLikeDocumentLinkText('Årsredovisning 2025')).toBe(true);
+    expect(looksLikeDocumentLinkText('forvaltningsberattelse.pdf')).toBe(true);
+  });
+
+  it('känner igen generella dokumentord även utan .pdf-filändelse', () => {
+    expect(looksLikeDocumentLinkText('Ladda ner dokumentet /Fil/12345')).toBe(
+      true,
+    );
+    expect(looksLikeDocumentLinkText('Download /document/89211')).toBe(true);
+    expect(looksLikeDocumentLinkText('Bilaga: Energideklaration')).toBe(true);
+    expect(looksLikeDocumentLinkText('Stadgar 2024')).toBe(true);
+  });
+
+  it('"fil"/"file" kräver ordgräns - matchar inte som substräng i orelaterade ord', () => {
+    expect(looksLikeDocumentLinkText('/Fil/16393349')).toBe(true);
+    expect(looksLikeDocumentLinkText('Min profil')).toBe(false);
+    expect(looksLikeDocumentLinkText('Familjesida')).toBe(false);
+  });
+
+  it('en neutral, icke-dokumentrelaterad länk ger ingen träff', () => {
+    expect(looksLikeDocumentLinkText('Visa bostad /objekt/12345')).toBe(false);
+    expect(looksLikeDocumentLinkText('')).toBe(false);
   });
 });

@@ -27,6 +27,17 @@ export interface BolagsverketVerificationResult {
   bolagsverketOrganisationForm: string | null;
   bolagsverketOrganisationFormKod: string | null;
   bolagsverketRawOrganisationNumber: string | null;
+  // BRF-055B DEL 7: Bolagsverkets REGISTRERADE korrespondensadress - INTE
+  // nödvändigtvis föreningens fysiska fastighetsadress (se CLAUDE.md/
+  // BRF-055B: kan vara en förvaltares egen adress). Sparas ändå additivt,
+  // eftersom BRF-055B visade att just denna adress (jämförd mot ett annat
+  // kommun-scopeat SCB-uppslag) är den konkreta signal som förklarar VARFÖR
+  // en fysiskt Mölndal-baserad förening kan sakna i Mölndals SCB-population.
+  // Endast satt för VERIFIED_BRF/NOT_BRF (org faktiskt hittad) - null annars.
+  bolagsverketStreet: string | null;
+  bolagsverketPostalCode: string | null;
+  bolagsverketPostalCity: string | null;
+  bolagsverketCareOf: string | null;
   /** §6: sekundär namnkontroll - satt ENDAST för VERIFIED_BRF. */
   nameComparison: NameComparison | null;
   nameConflict: boolean;
@@ -48,6 +59,10 @@ function notVerifiable(verifiedAt: Date): BolagsverketVerificationResult {
     bolagsverketOrganisationForm: null,
     bolagsverketOrganisationFormKod: null,
     bolagsverketRawOrganisationNumber: null,
+    bolagsverketStreet: null,
+    bolagsverketPostalCode: null,
+    bolagsverketPostalCity: null,
+    bolagsverketCareOf: null,
     nameComparison: null,
     nameConflict: false,
     errorMessage: null,
@@ -69,6 +84,10 @@ function lookupError(
     bolagsverketOrganisationForm: null,
     bolagsverketOrganisationFormKod: null,
     bolagsverketRawOrganisationNumber: null,
+    bolagsverketStreet: null,
+    bolagsverketPostalCode: null,
+    bolagsverketPostalCity: null,
+    bolagsverketCareOf: null,
     nameComparison: null,
     nameConflict: false,
     errorMessage: message,
@@ -149,6 +168,10 @@ export class BolagsverketCandidateVerificationService {
         bolagsverketOrganisationForm: org.organisationForm,
         bolagsverketOrganisationFormKod: classification.organisationFormKod,
         bolagsverketRawOrganisationNumber: org.rawOrganisationNumber,
+        bolagsverketStreet: org.street,
+        bolagsverketPostalCode: org.postalCode,
+        bolagsverketPostalCity: org.postalCity,
+        bolagsverketCareOf: org.careOf,
         nameComparison,
         nameConflict,
         errorMessage: null,
@@ -166,6 +189,10 @@ export class BolagsverketCandidateVerificationService {
           bolagsverketOrganisationForm: null,
           bolagsverketOrganisationFormKod: null,
           bolagsverketRawOrganisationNumber: null,
+          bolagsverketStreet: null,
+          bolagsverketPostalCode: null,
+          bolagsverketPostalCity: null,
+          bolagsverketCareOf: null,
           nameComparison: null,
           nameConflict: false,
           errorMessage: null,

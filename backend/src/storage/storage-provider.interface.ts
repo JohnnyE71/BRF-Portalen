@@ -29,4 +29,16 @@ export interface StorageProvider {
   read(key: string): Promise<Buffer>;
   createReadStream(key: string): Readable;
   exists(key: string): Promise<boolean>;
+  /**
+   * Raderar EN enskild fil (BRF-104).
+   *
+   * Raderar aldrig en katalog och aldrig rekursivt - endast den exakta fil
+   * nyckeln pekar ut. Returnerar `false` om filen inte fanns, så att en
+   * upprepad reset förblir idempotent i stället för att kasta.
+   *
+   * Anroparen ansvarar för att först ha bevisat att filen tillhör rätt BRF
+   * (se `BrfResetPlanService`s `withinBrfScope`) - implementationen
+   * kontrollerar bara att nyckeln ligger inom lagringsroten.
+   */
+  deleteFile(key: string): Promise<boolean>;
 }

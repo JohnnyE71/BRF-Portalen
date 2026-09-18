@@ -648,4 +648,93 @@ describe('ExternalSourcesService (integrationstest mot dev-databasen)', () => {
       expect(approved.status).not.toBe('PENDING');
     });
   });
+
+  describe('BRF-072A DEL 15/25: en NY BRF_WEBSITE-kandidat klassificeras redan vid skapandet - landar aldrig onödigt som PENDING', () => {
+    it('en känd katalog-/aggregatordomän skapas direkt som REJECTED med DIRECTORY_REJECT_REASON', async () => {
+      const brf = await createTestBrf({
+        name: 'Brf Del15 Katalogtest',
+        organisationNumber: generateValidOrgNumber(Date.now() + 900),
+      });
+      const service = buildService();
+
+      const candidate = await service.addManualCandidate(brf.id, {
+        url: 'https://www.northdata.com/brf-del15-katalogtest',
+        kind: 'BRF_WEBSITE',
+      });
+
+      expect(candidate.status).toBe('REJECTED');
+      expect(candidate.notes).toContain('känd katalog/aggregator');
+    });
+
+    it('en URL som redan exakt motsvarar Brf.website skapas direkt som SAME_AS_CURRENT', async () => {
+      const brf = await createTestBrf({
+        name: 'Brf Del15 SameAsCurrent',
+        organisationNumber: generateValidOrgNumber(Date.now() + 901),
+        website: 'https://del15-sac-test.invalid/',
+      });
+      const service = buildService();
+
+      const candidate = await service.addManualCandidate(brf.id, {
+        url: 'https://www.del15-sac-test.invalid', // www + utan trailing slash - fortfarande samma webbplats
+        kind: 'BRF_WEBSITE',
+      });
+
+      expect(candidate.status).toBe('SAME_AS_CURRENT');
+      expect(candidate.notes).toContain('motsvarar redan Brf.website');
+    });
+
+    it('en normal, ny BRF_WEBSITE-kandidat (varken katalog eller redan känd) skapas fortfarande som PENDING - oförändrat beteende', async () => {
+      const brf = await createTestBrf({
+        name: 'Brf Del15 NormalKandidat',
+        organisationNumber: generateValidOrgNumber(Date.now() + 902),
+      });
+      const service = buildService();
+
+      const candidate = await service.addManualCandidate(brf.id, {
+        url: 'https://en-helt-ny-brf-webbplats-del15.invalid/',
+        kind: 'BRF_WEBSITE',
+      });
+
+      expect(candidate.status).toBe('PENDING');
+    });
+
+    it('en icke-BRF_WEBSITE-kandidat (t.ex. BROKER_SITE) på en katalogdomän påverkas INTE av DEL 15-logiken - endast BRF_WEBSITE särbehandlas', async () => {
+      const brf = await createTestBrf({
+        name: 'Brf Del15 BrokerSite',
+        organisationNumber: generateValidOrgNumber(Date.now() + 903),
+      });
+      const service = buildService();
+
+      const candidate = await service.addManualCandidate(brf.id, {
+        url: 'https://www.northdata.com/brf-del15-broker-test',
+        kind: 'BROKER_SITE',
+      });
+
+      expect(candidate.status).toBe('PENDING'); // ingen särbehandling för andra kind-värden
+    });
+
+    it('ett andra addManualCandidate-anrop mot SAMMA URL (update-grenen) rör ALDRIG en redan mänskligt satt status', async () => {
+      const brf = await createTestBrf({
+        name: 'Brf Del15 UpdateSkyddad',
+        organisationNumber: generateValidOrgNumber(Date.now() + 904),
+      });
+      const service = buildService();
+      const url = 'https://en-helt-ny-brf-webbplats-del15-update.invalid/';
+
+      const first = await service.addManualCandidate(brf.id, {
+        url,
+        kind: 'BRF_WEBSITE',
+      });
+      expect(first.status).toBe('PENDING');
+      await service.reject(first.id, undefined, 'mänskligt avvisad (test)');
+
+      // Samma URL upptäcks igen (t.ex. en förnyad discovery-körning) - ska
+      // ALDRIG flippa tillbaka den redan mänskligt avvisade raden till PENDING.
+      const second = await service.addManualCandidate(brf.id, {
+        url,
+        kind: 'BRF_WEBSITE',
+      });
+      expect(second.status).toBe('REJECTED');
+    });
+  });
 });

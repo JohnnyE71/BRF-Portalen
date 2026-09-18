@@ -37,6 +37,20 @@ describe('isPdfMimeType', () => {
     expect(isPdfMimeType(undefined)).toBe(false);
     expect(isPdfMimeType(null)).toBe(false);
   });
+
+  it('BRF-140 Fall E: godkänner application/pdf med parametrar (t.ex. "; charset=binary")', () => {
+    expect(isPdfMimeType('application/pdf; charset=binary')).toBe(true);
+    expect(isPdfMimeType('application/pdf;charset=UTF-8')).toBe(true);
+  });
+
+  it('BRF-140 Fall F: skiftlägesokänslig', () => {
+    expect(isPdfMimeType('Application/PDF')).toBe(true);
+    expect(isPdfMimeType('APPLICATION/PDF; charset=binary')).toBe(true);
+  });
+
+  it('BRF-140: whitespace runt värdet stör inte', () => {
+    expect(isPdfMimeType('  application/pdf  ')).toBe(true);
+  });
 });
 
 describe('isGenericBinaryMimeType', () => {
@@ -146,6 +160,16 @@ describe('validatePdfUpload', () => {
       valid: false,
       reason: 'EMPTY',
     });
+  });
+
+  it('BRF-140 Fall E: godkänner application/pdf med charset-parameter (t.ex. extensionless dokument-URL:er som media.fastighetsbyran.se/Fil/{id})', () => {
+    const buffer = Buffer.concat([
+      Buffer.from('%PDF-1.4\n'),
+      Buffer.alloc(100),
+    ]);
+    expect(
+      validatePdfUpload(buffer, 'application/pdf; charset=binary'),
+    ).toEqual({ valid: true });
   });
 
   it('BRF-020A4 DEL 10: filändelsen i sig (t.ex. ett filnamn som slutar på ".pdf") räcker ALDRIG ensamt - validatePdfUpload() tar inte ens emot ett filnamn, bara innehållet räknas', () => {

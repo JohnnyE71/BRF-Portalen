@@ -1,6 +1,10 @@
 import { Prisma } from '../../generated/prisma/client';
 import { computeAgreementStatus } from './agreement-status';
 import { computeDerivedPrices, DerivedPrice } from './price-calculation';
+import {
+  classifyAnnualReportCurrency,
+  AnnualReportCurrency,
+} from '../brf/annual-report-currency';
 
 // ---------------------------------------------------------------------------
 // Prisma include-former - EN plats som definierar exakt vilken nästlad data
@@ -24,14 +28,29 @@ export const SERVICE_FIELD_EVIDENCE_INCLUDE = {
 
 export const AGREEMENT_SERVICE_INCLUDE = {
   supplier: true,
+  networkOwner: true,
+  communicationsOperator: true,
   priceRecords: {
     include: PRICE_RECORD_INCLUDE,
     orderBy: { validFrom: 'desc' },
+  },
+  // BRF-025B DEL 27: BRF-sidans TV/bredband-kort ska visa den RIKTIGA
+  // källan (t.ex. "Årsredovisning 2025") istället för en hårdkodad
+  // "Manuellt registrerad" text - se toServiceSourceSummary() nedan. Bara
+  // det fältet krävs för listvyn, inte den fulla fieldEvidence-listan
+  // (den finns redan separat på detaljvyn via AGREEMENT_SERVICE_DETAIL_INCLUDE).
+  fieldEvidence: {
+    include: SERVICE_FIELD_EVIDENCE_INCLUDE,
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    where: { retractedAt: null },
   },
 } satisfies Prisma.AgreementServiceInclude;
 
 export const AGREEMENT_SERVICE_DETAIL_INCLUDE = {
   supplier: true,
+  networkOwner: true,
+  communicationsOperator: true,
   priceRecords: {
     include: PRICE_RECORD_INCLUDE,
     orderBy: { validFrom: 'desc' },
@@ -167,6 +186,42 @@ function toFieldEvidenceResponse(
   };
 }
 
+/**
+ * BRF-025B DEL 27: den nyaste, icke-retraherade fältevidensraden (om någon)
+ * representerar var uppgifterna faktiskt kommer ifrån - ett textfynd-
+ * godkännande skapar all evidens för samma AgreementService från EN källa
+ * (samma dokument), så "senaste" räcker som representativ etikett här.
+ * `null` betyder "ingen evidens alls" - manuellt registrerad uppgift,
+ * frontend visar då sin egen "Manuellt registrerad"-standardtext.
+ */
+function toServiceSourceSummary(
+  fieldEvidence: AgreementServiceWithRelations['fieldEvidence'],
+): {
+  label: string;
+  dataQuality: string;
+  documentFiscalYear: number | null;
+  documentCurrency: AnnualReportCurrency | null;
+} | null {
+  const active = fieldEvidence[0];
+  if (!active) return null;
+  const source = active.sourceReference.source;
+  const label = source.document?.title ?? source.description ?? source.type;
+  const documentFiscalYear = source.document?.fiscalYear ?? null;
+  return {
+    label,
+    dataQuality: active.dataQuality,
+    documentFiscalYear,
+    // BRF-025B DEL 28: samma delade aktualitetsregel som ARSREDOVISNING-
+    // completeness-steget använder (annual-report-currency.ts) - en
+    // 2014-årsredovisning ska aldrig framstå som en aktuell uppgift bara
+    // för att den nyss godkändes. `null` = källan är inte ens ett
+    // dokument (t.ex. manuell inmatning), aktualitet är inte tillämplig.
+    documentCurrency: source.document
+      ? classifyAnnualReportCurrency(documentFiscalYear)
+      : null,
+  };
+}
+
 export function toAgreementServiceListResponse(
   service: AgreementServiceWithRelations,
   apartmentCount: number | null,
@@ -185,10 +240,18 @@ export function toAgreementServiceListResponse(
     tvPackageName: service.tvPackageName,
     tvBoxCount: service.tvBoxCount,
     groupAgreement: service.groupAgreement,
+    includedInFee: service.includedInFee,
+    fiberToProperty: service.fiberToProperty,
+    openNetwork: service.openNetwork,
+    networkOwnerId: service.networkOwnerId,
+    networkOwnerName: service.networkOwner?.name ?? null,
+    communicationsOperatorId: service.communicationsOperatorId,
+    communicationsOperatorName: service.communicationsOperator?.name ?? null,
     notes: service.notes,
     currentPrice: currentPriceRecord
       ? toPriceRecordResponse(currentPriceRecord, apartmentCount)
       : null,
+    source: toServiceSourceSummary(service.fieldEvidence),
   };
 }
 

@@ -224,7 +224,7 @@ export default function AgreementDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-8 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       {agreement && (
         <Link href={`/brf/${agreement.brf.id}`} className="mb-4 inline-block text-sm text-blue-600 hover:underline">
           ← Tillbaka till {agreement.brf.name}

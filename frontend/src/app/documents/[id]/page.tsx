@@ -13,6 +13,7 @@ import {
   reextractDocument,
 } from "@/lib/api";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
+import { DocumentBoardReviewCard } from "@/components/DocumentBoardReviewCard";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -73,7 +74,7 @@ export default function DocumentDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-8 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <Link href="/documents" className="mb-4 inline-block text-sm text-blue-600 hover:underline">
         ← Tillbaka till dokumentregistret
       </Link>
@@ -146,6 +147,13 @@ export default function DocumentDetailPage() {
               </button>
               {reextractMessage && <span className="text-sm text-slate-600">{reextractMessage}</span>}
             </div>
+
+            {doc.documentType === "ANNUAL_REPORT" && (
+              <div data-testid="extracted-information">
+                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Extraherad information</h2>
+                <DocumentBoardReviewCard documentId={doc.id} compact />
+              </div>
+            )}
           </section>
         </>
       )}

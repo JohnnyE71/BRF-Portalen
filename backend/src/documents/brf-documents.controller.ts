@@ -14,6 +14,7 @@ import { DocumentsService } from './documents.service';
 import { UploadDocumentDto } from './dto/upload-document.dto';
 import { MulterExceptionFilter } from './multer-exception.filter';
 import { MAX_PDF_SIZE_BYTES } from './pdf/pdf-validation';
+import { decodeMulterOriginalName } from '../document-inbox/multer-filename';
 
 @Controller('brfs/:brfId/documents')
 export class BrfDocumentsController {
@@ -37,6 +38,14 @@ export class BrfDocumentsController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: UploadDocumentDto,
   ) {
-    return this.documentsService.uploadDocument(brfId, file, dto);
+    // BRF-113B §24: samma latin1->UTF-8-avkodning som dokumentinkorgen
+    // (BRF-113A). Filnamnet är aldrig identitet, men ska återges korrekt.
+    return this.documentsService.uploadDocument(
+      brfId,
+      file
+        ? { ...file, originalname: decodeMulterOriginalName(file.originalname) }
+        : file,
+      dto,
+    );
   }
 }

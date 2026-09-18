@@ -90,6 +90,12 @@ enum DocumentType {
   ECONOMIC_PLAN
   BYLAWS
   AGREEMENT
+  // BRF-026A DEL 3: en förvaltningsberättelse SOM EGEN, FRISTÅENDE resurs -
+  // INTE bara "en årsredovisning innehåller en förvaltningsberättelse-
+  // rubrik" (det gör praktiskt taget alla, se candidate-scoring.ts/
+  // pdf-identity-inspector.ts för den konservativa disambigueringsordning
+  // som skyddar mot felaktig dubbelklassificering).
+  MANAGEMENT_REPORT
   OTHER
 }
 
@@ -97,6 +103,17 @@ enum DocumentStatus {
   UPLOADED
   TEXT_EXTRACTED
   OCR_REQUIRED
+  // BRF-021B2: satt medan OcrService faktiskt bearbetar dokumentet - skiljer
+  // en pågående körning från OCR_REQUIRED (väntar på att startas) och
+  // fungerar som ett enkelt, DB-baserat lås mot en samtidig andra körning
+  // (se OcrService.runOcr). Lyckad OCR landar i TEXT_EXTRACTED (SAMMA
+  // status som PDF_TEXT_LAYER-extraktion - se ExtractionMethod för VILKEN
+  // metod som faktiskt gav texten; nedströms extraction ska aldrig behöva
+  // bry sig om skillnaden). OCR som inte gav någon användbar text lämnas i
+  // OCR_REQUIRED (ingen falsk "klar"), ett oväntat OCR-fel ger
+  // EXTRACTION_FAILED (återanvänt, samma betydelse som för PDF_TEXT_LAYER:
+  // "ett extraktionsförsök kraschade").
+  OCR_RUNNING
   EXTRACTION_FAILED
   INDEXED
 }
@@ -105,6 +122,35 @@ enum DocumentStatus {
 // Dokumentupptäckt (BRF-004) — kandidater hittade automatiskt, väntar på
 // mänsklig granskning innan de blir riktiga Document via BRF-003-pipelinen.
 // ---------------------------------------------------------------------------
+
+/**
+ * BRF-113: HÄMTNINGSSTATUS för en dokumentreferens - strikt skild från om
+ * referensen hittades. En sida får peka på en PDF vars sökväg robots.txt
+ * förbjuder: då är referensen FOUND och hämtningen BLOCKED_BY_ROBOTS -
+ * aldrig NOT_FOUND, och aldrig ett försök att hämta ändå.
+ */
+enum DocumentFetchStatus {
+  UNKNOWN
+  ALLOWED
+  BLOCKED_BY_ROBOTS
+  LINK_UNAVAILABLE
+  FETCH_FAILED
+}
+
+/**
+ * BRF-113: VARFÖR en kandidat avvisades/klassades om vid granskning.
+ * Kompletterar `status` (REJECTED) - ersätter inte den. Bevaras för alltid;
+ * en försvunnen länk raderar aldrig historiken.
+ */
+enum DocumentCandidateReviewOutcome {
+  WRONG_DOCUMENT
+  WRONG_BRF
+  WRONG_YEAR
+  CONFLICT
+  LINK_UNAVAILABLE
+  ALREADY_EXISTS
+  OTHER
+}
 
 enum DocumentCandidateStatus {
   PENDING
@@ -126,8 +172,18 @@ enum DiscoveryMethod {
   // BRF-020A3: SBC:s publika hemsida-plattform (hemsida.sbc.se) - egen
   // dokumenterad API-provider, se sbc-website.provider.ts.
   SBC
+  // BRF-059 DEL 14: svenskbrf.se:s strukturerade, per-BRF /dokument/-
+  // undersida (t.ex. /forening/{kommun}/{slug}/laddaner/arsredovisning/
+  // Årsredovisning+2015 - en riktig, direkt nedladdningsbar PDF med
+  // Content-Disposition, se svenskbrf-document.provider.ts). SvenskBRF är
+  // ALDRIG official website (CLAUDE.md/BRF-058) - endast en DOCUMENT_SOURCE.
+  SVENSKBRF
   MANUAL
   OTHER
+  // BRF-113: dokumentreferens observerad i en mäklarannons (Bjurfors m.fl.).
+  // Annonssidan är discovery-proveniens (sourcePageUrl), dokumentet är
+  // dokumentkällan (url). Aldrig sammanblandat med BRF_WEBSITE.
+  BROKER
 }
 
 enum DiscoveryRunStatus {
@@ -194,6 +250,41 @@ enum FindingType {
   CONTRACT_TERM
   PRICE_MENTION
   OTHER
+  // BRF-025B: TV/bredband-observationstyper från DocumentText-extraktion
+  // (DEL 5) - EN liten, tydlig uppsättning läggs till på det redan
+  // befintliga enumet, ingen parallell findings-/observationsmodell.
+  BROADBAND_MENTION
+  TV_MENTION
+  COMBINED_TV_BROADBAND_MENTION
+  SPEED_MENTION
+  GROUP_AGREEMENT_MENTION
+  INCLUDED_IN_FEE_MENTION
+  COST_MENTION
+  FIBER_MENTION
+  NETWORK_OWNER_MENTION
+  COMMUNICATIONS_OPERATOR_MENTION
+  OPEN_NETWORK_MENTION
+  CONTRACT_PERIOD_MENTION
+  // BRF-114: styrelseobservationer från årsredovisningar - OBSERVATIONER,
+  // aldrig direkt BoardMember. BOARD_MEMBER_MENTION = person i uttrycklig
+  // styrelseroll (eller REVIEW_REQUIRED, se proposedFields.classification);
+  // BOARD_EXCLUDED_PERSON_MENTION = person som förekommer nära styrelse-
+  // avsnittet men i en annan roll (revisor, valberedning, förvaltare ...).
+  BOARD_MEMBER_MENTION
+  BOARD_EXCLUDED_PERSON_MENTION
+  // BRF-034: strukturerad dataextraktion från årsredovisningar - basfakta/
+  // ekonomiska nyckeltal/lån. Samma princip som BRF-025B ovan: EN liten
+  // uppsättning nya observationstyper på det redan befintliga enumet, ingen
+  // parallell findings-modell. Varje typ kan bära FLERA relaterade fält i
+  // proposedFields (samma "en mening/sektion -> flera fält"-mönster som
+  // redan används för TV/bredband) - se annual-report-extraction/.
+  PROPERTY_FACTS_MENTION
+  KEY_METRICS_MENTION
+  LOAN_DEBT_MENTION
+  // BRF-041A: förvaltare (ekonomisk/teknisk) omnämnd i en årsredovisning.
+  // Samma princip som ovan - ingen parallell modell, se
+  // annual-report-extraction/management-company-extractor.ts.
+  MANAGEMENT_COMPANY_MENTION
 }
 
 enum VerificationStatus {
@@ -204,12 +295,52 @@ enum VerificationStatus {
   // mandat gått ut) - skiljer sig från REJECTED, som betyder att fyndet var
   // FELAKTIGT redan från början.
   OUTDATED
+  // BRF-039: källan stödjer ett värde, men det AUTOMATISKT extraherade
+  // värdet behövde korrigeras manuellt (t.ex. en bevisad kolumn-
+  // sammanslagning) - se ExtractedFinding.correctedFields. Skiljer sig
+  // från REJECTED (fyndet är INTE irrelevant/felaktigt i sak - källan
+  // STÖDJER ett värde, bara inte det extraktorn råkade läsa ut).
+  CORRECTED
+}
+
+// BRF-049 DEL 2: persisterad motsvarighet till recency-signal-extractor.ts:s
+// RecencyLevel (BRF-048) - klassificeras EN gång, vid observationstillfället,
+// från SAMMA sidtext fyndet faktiskt kom ifrån (till skillnad från BRF-047/
+// 048:s apply-preflight-RAPPORT, som medvetet dokumenterat byggde på en
+// FÄRSK ombhämtning av startsidan - inte nödvändigtvis samma sida som fyndet
+// - se ApplyPreflight-kommentaren "Kända begränsningar"). Detta är den
+// permanenta fixen på den begränsningen: en riktig apply-grind kan inte vila
+// på ett värde som kan ha hämtats från fel sida.
+enum RecencyLevel {
+  CURRENT_STRONG
+  CURRENT_PLAUSIBLE
+  UNKNOWN
+  OUTDATED
+}
+
+// BRF-142: HUR en styrelsepersons telefon/e-post faktiskt kom in i systemet -
+// skild från VerificationStatus (OM uppgiften är granskad) och DataQuality
+// (hur säker källan är). Ingen av de befintliga enumerna kan uttrycka detta
+// idag: en AUTOMATIC_PUBLIC_ROLE_SOURCE-rad (webbcrawl, upsertBoardMember())
+// och en MANUAL_ENTRY-rad (den redan befintliga "+ Lägg till styrelseperson")
+// ser annars likadana ut. MANUAL_EXTERNAL_LOOKUP är den nya, uttryckliga
+// tredje vägen (STEG 12): en operatör har själv verifierat uppgiften utanför
+// systemet (t.ex. via en manuell personsökning) och registrerar den härefter
+// - INGEN automatisk scraping/import från en sådan tjänst sker någonsin.
+enum ContactAcquisitionMethod {
+  AUTOMATIC_PUBLIC_ROLE_SOURCE
+  MANUAL_EXTERNAL_LOOKUP
+  MANUAL_ENTRY
 }
 
 // BRF-004D-B: fältnivå-provenance för Brf, analogt med AgreementFieldName.
-// Begränsad till de fält en extern registerkälla (i första hand Bolagsverket)
-// rimligen kan bekräfta - inte alla Brf-kolumner (t.ex. apartmentCount/
-// buildYear har ingen Bolagsverket-motsvarighet och evidensas inte här).
+// Ursprungligen begränsad till fält en extern registerkälla (Bolagsverket)
+// rimligen kan bekräfta. BRF-040 DEL 5/7: utökad med APARTMENT_COUNT för det
+// kontrollerade Extraction→Review→Apply-flödet (se
+// annual-report-extraction/apply/) - EN källa till fältnivå-provenance för
+// Brf, oavsett om den kommer från Bolagsverket eller ett godkänt/korrigerat
+// årsredovisningsfynd. buildYear/renovationYear/buildingType saknar
+// fortfarande någon källa som evidensar dem och evidensas inte här.
 enum BrfFieldName {
   NAME
   MUNICIPALITY
@@ -221,6 +352,20 @@ enum BrfFieldName {
   ORGANISATION_FORM
   STATUS
   BUSINESS_DESCRIPTION
+  // BRF-040 DEL 7: målfält för `PROPERTY_FACTS_MENTION.apartmentCountTotal`
+  // - det ENDA fältet denna sprint fann en verklig, befintlig Brf-
+  // masterdatamotsvarighet för (Brf.apartmentCount). Se apply-target-
+  // registry.ts.
+  APARTMENT_COUNT
+  // BRF-041B DEL 13: målfält för en applicerad
+  // `MANAGEMENT_COMPANY_MENTION` → `Brf.managingAgentId`. Egen, dedikerad
+  // apply-väg (annualReportFindingsService.applyManagingAgentFinding) -
+  // INTE via den generella apartmentCount-mekanismen i
+  // apply-target-registry.ts, eftersom värdet är en redan upplöst FK
+  // (ExtractedFinding.identifiedManagingAgentId) snarare än ett skalärvärde
+  // ur proposedFields, och kräver typrelevans-/flerförvaltarkontroller som
+  // det generella flödet saknar. Se sprintrapporten DEL 9/12/13.
+  MANAGING_AGENT
 }
 
 enum AgreementFieldName {
@@ -241,6 +386,14 @@ enum AgreementServiceFieldName {
   GROUP_AGREEMENT
   // BRF-006
   TV_BOX_COUNT
+  // BRF-025A: återanvänder befintliga evidensvärde-kolumner (valueBool för
+  // tri-state-fälten, valueSupplierId för leverantörsroller) - inga nya
+  // evidenskolumner behövdes, bara dessa fem nya fältnamn-taggar.
+  INCLUDED_IN_FEE
+  FIBER_TO_PROPERTY
+  OPEN_NETWORK
+  NETWORK_OWNER_ID
+  COMMUNICATIONS_OPERATOR_ID
 }
 
 enum CalculationBasisType {
@@ -260,17 +413,56 @@ model User {
   displayName String?  @map("display_name")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  agreementFieldEvidenceCreated        AgreementFieldEvidence[]
-  agreementServiceFieldEvidenceCreated AgreementServiceFieldEvidence[]
-  brfFieldEvidenceCreated              BrfFieldEvidence[]
-  documentsUploaded                    Document[]
-  sourcesCaptured                      Source[]
-  findingsVerified                     ExtractedFinding[]
-  documentCandidatesReviewed           DocumentCandidate[]
-  externalSourceCandidatesReviewed     ExternalSourceCandidate[]
-  boardMembersReviewed                 BoardMember[]
-  brfContactsReviewed                  BrfContact[]
-  brfCandidatesReviewed                BrfCandidate[]
+  agreementFieldEvidenceCreated               AgreementFieldEvidence[]
+  agreementServiceFieldEvidenceCreated        AgreementServiceFieldEvidence[]
+  brfFieldEvidenceCreated                     BrfFieldEvidence[]
+  documentsUploaded                           Document[]
+  sourcesCaptured                             Source[]
+  findingsVerified                            ExtractedFinding[]
+  documentCandidatesReviewed                  DocumentCandidate[]
+  externalSourceCandidatesReviewed            ExternalSourceCandidate[]
+  boardMembersReviewed                        BoardMember[]
+  brfContactsReviewed                         BrfContact[]
+  // BRF-049: separat FK-relation från reviewedBy ovan - en granskning
+  // ("uppgiften stämmer") och en apply ("uppgiften är nu bekräftad AKTUELL
+  // masterdata") är två skilda mänskliga beslut, se BoardMember.appliedAt.
+  boardMembersApplied                         BoardMember[]                         @relation("BoardMemberAppliedBy")
+  brfContactsApplied                          BrfContact[]                          @relation("BrfContactAppliedBy")
+  // BRF-142 STEG 12: vem som registrerade en kontaktuppgift efter en manuell
+  // extern personsökning - skild från boardMembersReviewed/boardMembersApplied
+  // ovan (samma beslutslager-princip: registrering av en KÄLLA är inte
+  // detsamma som att GRANSKA eller APPLICERA raden).
+  boardMemberContactsRegistered               BoardMember[]                         @relation("BoardMemberContactRegisteredBy")
+  // BRF-069: samma separata apply-relation (skild från reviewedBy ovan), se
+  // ExternalSourceCandidate.appliedAt.
+  externalSourceCandidatesApplied             ExternalSourceCandidate[]             @relation("ExternalSourceCandidateAppliedBy")
+  brfCandidatesReviewed                       BrfCandidate[]
+  // BRF-081: samma separata beslutslager-princip som ovan (BRF-049/BRF-069)
+  // - en PROMOTION-granskning (Candidate -> Brf) är ett SKILT mänskligt
+  // beslut från discovery-granskningen (brfCandidatesReviewed ovan), se
+  // BrfCandidate.promotionReviewedAt.
+  brfCandidatesPromotionReviewed              BrfCandidate[]                        @relation("BrfCandidatePromotionReviewedBy")
+  brfWorkItemsCreated                         BrfWorkItem[]
+  documentDiscoverySettingsUpdated            DocumentDiscoverySettings[]
+  extractedFindingReviews                     ExtractedFindingReview[]
+  extractedFindingApplies                     ExtractedFindingApply[]
+  // BRF-129: mänskliga granskningsbeslut för fysisk identitet-exceptions.
+  physicalIdentityExceptionReviews            PhysicalIdentityExceptionReview[]
+  // BRF-133: mänskliga beslut i den nya reverification-granskningskön.
+  physicalIdentityReviewItemsDecided          PhysicalIdentityReviewItem[]
+  physicalIdentityReviewAuditEventsDecided    PhysicalIdentityReviewAuditEvent[]
+  // BRF-145: mänskliga beslut i adresskällkonflikt-granskningskön.
+  addressSourceConflictReviewsDecided         AddressSourceConflictReview[]
+  addressSourceConflictAuditEventsDecided     AddressSourceConflictAuditEvent[]
+  brokerSourceSettings                        BrokerSourceSetting[]
+  // BRF-145 (Board Person Identity Review): tre skilda mänskliga
+  // handlingar - DECIDE (SAME_PERSON/DIFFERENT_PERSONS/KEEP_SEPARATE_
+  // UNRESOLVED/REJECT_REVIEW), den separata APPLY av ett godkänt
+  // SAME_PERSON (se BoardPersonIdentityReview.appliedAt), samt varje
+  // audit-händelse - se BoardPersonIdentityReview/-AuditEvent.
+  boardPersonIdentityReviewsDecided           BoardPersonIdentityReview[]           @relation("BoardPersonIdentityReviewDecidedBy")
+  boardPersonIdentityReviewsApplied           BoardPersonIdentityReview[]           @relation("BoardPersonIdentityReviewAppliedBy")
+  boardPersonIdentityReviewAuditEventsDecided BoardPersonIdentityReviewAuditEvent[]
 
   @@map("user")
 }
@@ -284,7 +476,13 @@ model ManagingAgent {
   name      String   @unique
   createdAt DateTime @default(now()) @map("created_at")
 
-  brfs Brf[]
+  brfs                 Brf[]
+  // BRF-021C: per-BRF förvaltarkontakter (BrfContact.category=MANAGING_AGENT)
+  // som pekar hit när organisationen kunnat identifieras - se BrfContact.
+  brfContacts          BrfContact[]
+  // BRF-041A: ExtractedFinding-rader (MANAGEMENT_COMPANY_MENTION) som
+  // matchat denna rad via identifiedManagingAgentId - se ExtractedFinding.
+  identifiedInFindings ExtractedFinding[]
 
   @@map("managing_agent")
 }
@@ -331,6 +529,7 @@ model Brf {
   documents                   Document[]
   extractedFindings           ExtractedFinding[]
   documentCandidates          DocumentCandidate[]
+  documentImportAttempts      DocumentImportAttempt[]
   discoveryRuns               DiscoveryRun[]
   fieldEvidence               BrfFieldEvidence[]
   bolagsverketCheckResult     BolagsverketCheckResult?
@@ -342,12 +541,48 @@ model Brf {
   contacts                    BrfContact[]
   boardContactSearchRuns      BoardContactSearchRun[]
   bulkDiscoveryRunItems       BulkDiscoveryRunItem[]
+  workItems                   BrfWorkItem[]
+  // BRF-140: byggnadsbildskandidater upptäckta i importerade dokument - se BuildingImageCandidate.
+  buildingImageCandidates     BuildingImageCandidate[]
   // BRF-019B: BrfCandidate-rader som pekar HIT (DUPLICATE/IMPORTED) - denna
   // Brf är alltså antingen den befintliga föreningen en dubblettkandidat
   // matchade mot, eller (i en framtida, separat apply-sprint) föreningen en
   // kandidat blev importerad TILL. BrfCandidate skapar ALDRIG denna relation
   // automatiskt - se linkedBrfId-kommentaren på BrfCandidate.
   linkedBrfCandidates         BrfCandidate[]
+  extractedFindingApplies     ExtractedFindingApply[]
+
+  // BRF-100: historik över Deep Check-körningar, grunden för jämförelsen
+  // mot föregående kontroll (DEL 33).
+  deepCheckRuns BrfDeepCheckRun[]
+
+  // BRF-117D: permanent fysisk identitet (adress + fastighet(er) +
+  // byggnad(er)) - högst en rad per BRF, se BrfPhysicalAddress.
+  physicalAddress BrfPhysicalAddress?
+
+  // BRF-125: strukturerad provenance för fastighetsbeteckning-baserad
+  // recovery - se PropertyDesignationLookup.
+  propertyDesignationLookups PropertyDesignationLookup[]
+
+  // BRF-129: mänskliga granskningsbeslut för fysisk identitet-exceptions
+  // (AMBIGUOUS/NO_MATCH/CONFLICT/PARTIAL) - se PhysicalIdentityExceptionReview.
+  physicalIdentityExceptionReviews PhysicalIdentityExceptionReview[]
+
+  // BRF-133: blockerade reverification-fynd (STRUCTURAL_CHANGE/IDENTITY_CONFLICT
+  // från BRF-131/132) som väntar på operatörsgranskning - se PhysicalIdentityReviewItem.
+  physicalIdentityReviewItems PhysicalIdentityReviewItem[]
+
+  // BRF-134: frusna population run-mål - se PopulationRunTarget.
+  populationRunTargets PopulationRunTarget[]
+
+  // BRF-145: adresskällkonflikter (BRF-post vs Bolagsverket) för BRF utan
+  // fysisk identitet alls - se AddressSourceConflictReview.
+  addressSourceConflictReviews AddressSourceConflictReview[]
+
+  // BRF-145 (Board Person Identity Review) STEG 4: granskningskö för de
+  // BoardMember-identitetsgrupper BRF-144:s planner klassificerade
+  // REVIEW_REQUIRED - se BoardPersonIdentityReview.
+  boardPersonIdentityReviews BoardPersonIdentityReview[]
 
   @@index([managingAgentId])
   @@index([sourceReferenceId])
@@ -361,19 +596,23 @@ model Brf {
 // Huvudfältet på Brf förblir det godkända operativa värdet; denna tabell
 // förklarar bara varför vi tror på det och tillåter flera stödjande källor.
 model BrfFieldEvidence {
-  id                String          @id @default(cuid())
-  brfId             String          @map("brf_id")
-  brf               Brf             @relation(fields: [brfId], references: [id], onDelete: Cascade)
-  fieldName         BrfFieldName    @map("field_name")
-  valueText         String?         @map("value_text")
-  valueDate         DateTime?       @map("value_date") @db.Date
-  dataQuality       DataQuality     @map("data_quality")
-  sourceReferenceId String          @map("source_reference_id")
-  sourceReference   SourceReference @relation(fields: [sourceReferenceId], references: [id])
-  createdAt         DateTime        @default(now()) @map("created_at")
-  createdById       String?         @map("created_by_id")
-  createdBy         User?           @relation(fields: [createdById], references: [id])
-  retractedAt       DateTime?       @map("retracted_at")
+  id                    String                 @id @default(cuid())
+  brfId                 String                 @map("brf_id")
+  brf                   Brf                    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+  fieldName             BrfFieldName           @map("field_name")
+  valueText             String?                @map("value_text")
+  valueDate             DateTime?              @map("value_date") @db.Date
+  dataQuality           DataQuality            @map("data_quality")
+  sourceReferenceId     String                 @map("source_reference_id")
+  sourceReference       SourceReference        @relation(fields: [sourceReferenceId], references: [id])
+  createdAt             DateTime               @default(now()) @map("created_at")
+  createdById           String?                @map("created_by_id")
+  createdBy             User?                  @relation(fields: [createdById], references: [id])
+  retractedAt           DateTime?              @map("retracted_at")
+  // BRF-040 DEL 5: satt när denna evidensrad skapades AV en apply-åtgärd
+  // (inte av Bolagsverket-apply, som inte länkar hit). Nullable - de flesta
+  // BrfFieldEvidence-rader (Bolagsverket) har ingen sådan koppling.
+  extractedFindingApply ExtractedFindingApply?
 
   @@index([brfId, fieldName])
   @@index([sourceReferenceId])
@@ -385,10 +624,16 @@ model Supplier {
   name      String   @unique
   createdAt DateTime @default(now()) @map("created_at")
 
-  aliases                        SupplierAlias[]
-  agreementServices              AgreementService[]
-  agreementServiceFieldEvidences AgreementServiceFieldEvidence[]
-  extractedFindings              ExtractedFinding[]
+  aliases                                   SupplierAlias[]
+  // BRF-025A: tre EXPLICIT namngivna roller mot samma generella
+  // leverantörsregister ("Använd inte Supplier för flera roller utan tydlig
+  // rollmodell", DEL 10) - ingen ny Company/Part-tabell krävdes, bara tre
+  // separata, namngivna relationer.
+  agreementServices                         AgreementService[]              @relation("AgreementServiceSupplier")
+  agreementServicesAsNetworkOwner           AgreementService[]              @relation("AgreementServiceNetworkOwner")
+  agreementServicesAsCommunicationsOperator AgreementService[]              @relation("AgreementServiceCommunicationsOperator")
+  agreementServiceFieldEvidences            AgreementServiceFieldEvidence[]
+  extractedFindings                         ExtractedFinding[]
 
   @@map("supplier")
 }
@@ -410,21 +655,37 @@ model SupplierAlias {
 // ---------------------------------------------------------------------------
 
 model Source {
-  id           String             @id @default(cuid())
-  type         SourceType
+  id               String             @id @default(cuid())
+  type             SourceType
   // "Denna Source beskriver/citerar det här dokumentet" (t.ex. en
   // ExtractedFinding vars ursprung är en sida i ett dokument). Motsatt
   // riktning mot Document.source nedan (som beskriver VARIFRÅN själva
   // dokumentfilen kom).
-  documentId   String?            @map("document_id")
-  document     Document?          @relation("SourceOriginDocument", fields: [documentId], references: [id])
-  url          String?
-  description  String?
-  capturedAt   DateTime?          @map("captured_at")
-  capturedById String?            @map("captured_by_id")
-  capturedBy   User?              @relation(fields: [capturedById], references: [id])
-  reliability  SourceReliability?
-  createdAt    DateTime           @default(now()) @map("created_at")
+  documentId       String?            @map("document_id")
+  document         Document?          @relation("SourceOriginDocument", fields: [documentId], references: [id])
+  // Den DIREKTA URL:en till SJÄLVA filen/resursen (t.ex. .../arsredovisning-2025.pdf).
+  url              String?
+  // BRF-091 DEL 1/2/6: URL:en till SIDAN där länken till `url` (den direkta
+  // filen) faktiskt hittades - t.ex. .../arsredovisningar (en lista/index-
+  // sida), SKILT från `url` självt. ALDRIG samma begrepp som `url` - en
+  // pipeline får ALDRIG kopiera `url` hit eller tvärtom bara för att fylla
+  // fältet. `null` när ingen sådan sida är känd (t.ex. en direktimporterad
+  // fil utan crawl-kontext, eller en legacy-rad där informationen aldrig
+  // sparades). Placerad på `Source` (inte en ny modell, inte `Document`
+  // direkt) eftersom EN `Source`-rad i praktiken alltid representerar
+  // EXAKT ETT dokduments ursprungshändelse (se `DocumentsService.
+  // createDocumentFromBuffer()` - en helt ny `Source` skapas vid varje
+  // import, aldrig återanvänd mellan dokument) - `discoveryPageUrl` är
+  // därför en naturlig SYSKON-egenskap till `url` på SAMMA rad, inte en
+  // egen entitet. Se ARCHITECTURE.md ("Document-provenance-audit (BRF-090)")
+  // för den fullständiga analysen bakom detta beslut.
+  discoveryPageUrl String?            @map("discovery_page_url")
+  description      String?
+  capturedAt       DateTime?          @map("captured_at")
+  capturedById     String?            @map("captured_by_id")
+  capturedBy       User?              @relation(fields: [capturedById], references: [id])
+  reliability      SourceReliability?
+  createdAt        DateTime           @default(now()) @map("created_at")
 
   references          SourceReference[]
   documentsProvenance Document[]        @relation("DocumentProvenance")
@@ -454,6 +715,7 @@ model SourceReference {
   brfContacts                    BrfContact[]
   brfCandidates                  BrfCandidate[]
   brfCandidateVerifications      BrfCandidate[]                  @relation("BrfCandidateVerificationSource")
+  buildingImageCandidates        BuildingImageCandidate[]
 
   @@index([sourceId])
   @@map("source_reference")
@@ -534,7 +796,7 @@ model AgreementService {
   agreement      Agreement   @relation(fields: [agreementId], references: [id], onDelete: Cascade)
   serviceType    ServiceType @map("service_type")
   supplierId     String?     @map("supplier_id")
-  supplier       Supplier?   @relation(fields: [supplierId], references: [id])
+  supplier       Supplier?   @relation("AgreementServiceSupplier", fields: [supplierId], references: [id])
   validFrom      DateTime    @map("valid_from") @db.Date
   validTo        DateTime?   @map("valid_to") @db.Date
   speedDownMbps  Int?        @map("speed_down_mbps")
@@ -546,17 +808,33 @@ model AgreementService {
   // "gruppavtal ja/nej/okänt". Nullable sedan BRF-006 (var tidigare
   // Boolean @default(false) innan denna modell hade någon verklig data).
   groupAgreement Boolean?    @map("group_agreement")
-  notes          String?
-  createdAt      DateTime    @default(now()) @map("created_at")
-  updatedAt      DateTime    @updatedAt @map("updated_at")
 
-  priceRecords  PriceRecord[]
-  fieldEvidence AgreementServiceFieldEvidence[]
+  // BRF-025A: samma tri-state-mönster som groupAgreement ovan (null=okänt).
+  includedInFee            Boolean?  @map("included_in_fee")
+  // BRF-025A: endast meningsfulla för serviceType=BROADBAND (samma
+  // konvention som tvPackageName/tvBoxCount är TV-specifika).
+  fiberToProperty          Boolean?  @map("fiber_to_property")
+  openNetwork              Boolean?  @map("open_network")
+  networkOwnerId           String?   @map("network_owner_id")
+  networkOwner             Supplier? @relation("AgreementServiceNetworkOwner", fields: [networkOwnerId], references: [id])
+  communicationsOperatorId String?   @map("communications_operator_id")
+  communicationsOperator   Supplier? @relation("AgreementServiceCommunicationsOperator", fields: [communicationsOperatorId], references: [id])
+
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  priceRecords      PriceRecord[]
+  fieldEvidence     AgreementServiceFieldEvidence[]
+  // BRF-025B: motsatt sida av ExtractedFinding.linkedAgreementService.
+  extractedFindings ExtractedFinding[]
 
   // OBS: ingen hård EXCLUDE-constraint mot överlapp för (agreementId, serviceType)
   // i denna sprint — se docs/ARCHITECTURE.md. Overlap-kontroll görs i service-lagret.
   @@index([agreementId, serviceType])
   @@index([supplierId])
+  @@index([networkOwnerId])
+  @@index([communicationsOperatorId])
   @@map("agreement_service")
 }
 
@@ -667,15 +945,25 @@ model Document {
   texts   DocumentText[]
   sources Source[]       @relation("SourceOriginDocument")
 
-  // Satt om detta Document ursprungligen kom från en godkänd DocumentCandidate
-  // (BRF-004). Ägs av DocumentCandidate.importedDocumentId - detta är bara
-  // den omvända, icke-ägande sidan av relationen.
-  sourcedFromCandidate DocumentCandidate?
+  // Satt om detta Document ursprungligen kom från en (eller flera, se
+  // BRF-064 DEL 1-3) godkänd(a) DocumentCandidate. Ägs av
+  // DocumentCandidate.importedDocumentId - detta är bara den omvända,
+  // icke-ägande sidan av relationen. Till-MÅNGA sedan BRF-064: flera
+  // kandidat-URL:er kan legitimt dela samma importerade Document.
+  sourcedFromCandidates DocumentCandidate[]
+  importAttempts        DocumentImportAttempt[]
 
   // FÖRBERETT för framtida styrelseextraktion från årsredovisningar - se
   // BoardMember/BrfContact.documentId (BRF-015 DEL C).
   boardMembers BoardMember[]
   brfContacts  BrfContact[]
+
+  // BRF-125: strukturerad provenance för fastighetsbeteckning-baserad
+  // recovery - se PropertyDesignationLookup.
+  propertyDesignationLookups PropertyDesignationLookup[]
+
+  // BRF-140: bildkandidater extraherade ur detta dokument - se BuildingImageCandidate.
+  buildingImageCandidates BuildingImageCandidate[]
 
   @@unique([brfId, fileHash])
   @@index([fileHash])
@@ -693,6 +981,10 @@ model DocumentText {
   rawText          String            @map("raw_text")
   extractionMethod ExtractionMethod? @map("extraction_method")
   extractedAt      DateTime          @default(now()) @map("extracted_at")
+  // BRF-021B2: motor+version för spårbarhet när extractionMethod=OCR (t.ex.
+  // "tesseract.js 7.0.0 (swe)") - null för PDF_TEXT_LAYER/MANUAL, där ingen
+  // extern motor användes. Ren proveniens, ingen nedströms logik läser detta.
+  ocrEngine        String?           @map("ocr_engine")
 
   // Genererad kolumn (to_tsvector('swedish', raw_text)), skapad i migrations-SQL.
   // Unsupported = Prisma äger inte kolumnen, men känner till den (undviker drift).
@@ -704,34 +996,234 @@ model DocumentText {
   @@map("document_text")
 }
 
+// ---------------------------------------------------------------------------
+// BRF-140 - Building Image Discovery. Inbäddade rasterbilder upptäckta i
+// redan importerade dokument (i första hand årsredovisningar) landar som
+// kandidater - aldrig som canonical byggnadsbild direkt (samma "fynd ->
+// mänsklig granskning"-princip som ExtractedFinding/BoardObservation, §18).
+// EN kandidat kan vara APPROVED per BRF åt gången; en tidigare APPROVED rad
+// blir REPLACED (aldrig raderad) om operatören uttryckligen ersätter den -
+// historik skrivs aldrig över (§20).
+// ---------------------------------------------------------------------------
+
+enum BuildingImageClassification {
+  LIKELY_BUILDING
+  POSSIBLE_BUILDING
+  NOT_BUILDING
+  UNUSABLE
+  UNKNOWN
+}
+
+enum BuildingImageCandidateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEFERRED
+  REPLACED
+}
+
+model BuildingImageCandidate {
+  id         String   @id @default(cuid())
+  brfId      String   @map("brf_id")
+  brf        Brf      @relation(fields: [brfId], references: [id], onDelete: Cascade)
+  documentId String   @map("document_id")
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber Int      @map("page_number")
+
+  // SHA-256 av den extraherade RGB-pixeldatan (inte PNG-bytes, som kan skilja
+  // sig åt mellan enkoderingar av samma pixlar) - dedupe-nyckel tillsammans
+  // med documentId+pageNumber.
+  imageHash String @map("image_hash")
+
+  // Lagrad som fil via StorageProvider (§16 - aldrig binärdata i Postgres).
+  storagePath String @map("storage_path")
+  width       Int
+  height      Int
+
+  classification BuildingImageClassification @map("classification")
+  // Deterministiska, namngivna skäl (mönster från digital-original-classification.ts)
+  // - t.ex. "TINY_IMAGE", "MOSTLY_WHITE_LOW_VARIANCE", "PAGE_TEXT_SIGNATURE_PAGE".
+  reasonCodes    String[]                    @map("reason_codes")
+
+  status BuildingImageCandidateStatus @default(PENDING)
+
+  sourceReferenceId String?          @map("source_reference_id")
+  sourceReference   SourceReference? @relation(fields: [sourceReferenceId], references: [id])
+
+  reviewedAt   DateTime? @map("reviewed_at")
+  // INGEN fejkad granskaridentitet (samma princip som ExtractedFindingReview,
+  // §-kommentar där) - null tills ett riktigt inloggningssystem finns.
+  reviewedById String?   @map("reviewed_by_id")
+  reviewNote   String?   @map("review_note")
+
+  // Append-only-skydd mot att en explicit ersättning av en redan APPROVED bild
+  // sker av misstag: sätts när DENNA rad var APPROVED och blev ersatt av en
+  // annan (aldrig raderad, aldrig muterad tillbaka).
+  replacedAt DateTime? @map("replaced_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([documentId, pageNumber, imageHash])
+  @@index([brfId, status])
+  @@map("building_image_candidate")
+}
+
 model ExtractedFinding {
-  id                             String             @id @default(cuid())
-  documentTextId                 String             @map("document_text_id")
-  documentText                   DocumentText       @relation(fields: [documentTextId], references: [id], onDelete: Cascade)
-  brfId                          String             @map("brf_id")
-  brf                            Brf                @relation(fields: [brfId], references: [id], onDelete: Cascade)
-  findingType                    FindingType        @map("finding_type")
-  identifiedSupplierId           String?            @map("identified_supplier_id")
-  identifiedSupplier             Supplier?          @relation(fields: [identifiedSupplierId], references: [id])
-  identifiedContractLengthMonths Int?               @map("identified_contract_length_months")
-  identifiedPrice                Decimal?           @map("identified_price") @db.Decimal(12, 2)
-  aiConfidence                   Float?             @map("ai_confidence")
-  verificationStatus             VerificationStatus @default(UNVERIFIED) @map("verification_status")
-  verifiedById                   String?            @map("verified_by_id")
-  verifiedBy                     User?              @relation(fields: [verifiedById], references: [id])
-  verifiedAt                     DateTime?          @map("verified_at")
-  linkedAgreementId              String?            @map("linked_agreement_id")
-  linkedAgreement                Agreement?         @relation(fields: [linkedAgreementId], references: [id])
-  sourceReferenceId              String             @map("source_reference_id")
-  sourceReference                SourceReference    @relation(fields: [sourceReferenceId], references: [id])
-  createdAt                      DateTime           @default(now()) @map("created_at")
+  id                             String                   @id @default(cuid())
+  documentTextId                 String                   @map("document_text_id")
+  documentText                   DocumentText             @relation(fields: [documentTextId], references: [id], onDelete: Cascade)
+  brfId                          String                   @map("brf_id")
+  brf                            Brf                      @relation(fields: [brfId], references: [id], onDelete: Cascade)
+  findingType                    FindingType              @map("finding_type")
+  identifiedSupplierId           String?                  @map("identified_supplier_id")
+  identifiedSupplier             Supplier?                @relation(fields: [identifiedSupplierId], references: [id])
+  identifiedContractLengthMonths Int?                     @map("identified_contract_length_months")
+  identifiedPrice                Decimal?                 @map("identified_price") @db.Decimal(12, 2)
+  // BRF-041A: mirrorar identifiedSupplierId ovan, men mot ManagingAgent -
+  // satt ENDAST vid en säker, exakt träff mot en REDAN BEFINTLIG
+  // ManagingAgent-rad (skapar ALDRIG en ny här, se
+  // management-company-extractor.ts). Null om ingen sådan träff (t.ex.
+  // "Nabo", som inte fanns som ManagingAgent-rad när denna sprint
+  // implementerades) - namnet finns då ändå i managementCompanyName nedan.
+  identifiedManagingAgentId      String?                  @map("identified_managing_agent_id")
+  identifiedManagingAgent        ManagingAgent?           @relation(fields: [identifiedManagingAgentId], references: [id])
+  // BRF-041A: normaliserad, KANONISK förvaltarnamn (t.ex. "HSB", "Nabo") -
+  // ALLTID satt för ett MANAGEMENT_COMPANY_MENTION-fynd, oavsett om det
+  // matchade en befintlig ManagingAgent-rad eller inte. Egen, queryable
+  // toppnivåkolumn (inte bara i proposedFields) - /documents DEL 7 kräver
+  // server-side-filtrering, vilket en JSON-fältfiltrering hade gjort
+  // onödigt bräckligt.
+  managementCompanyName          String?                  @map("management_company_name")
+  // BRF-025B DEL 6/19: strukturerat förslag för fält utan egen typad kolumn
+  // (serviceType/hastighet/gruppavtal/includedInFee/fiber/öppet nät/
+  // nätägare-KO-namnkandidater/TV-paket/kostnad/avtalsperiod-text) - EN
+  // additiv JSON-kolumn istället för ~12 nya typade kolumner. Skrivs ENDAST
+  // av extraktionspipen (aldrig direkt av en människa) - se
+  // tv-broadband-field-proposal.ts för formen. Absent/null fält = okänt,
+  // ALDRIG gissat till false/0.
+  proposedFields                 Json?                    @map("proposed_fields")
+  // BRF-039 DEL 2/4: människans korrigerade värde när
+  // verificationStatus=CORRECTED. `proposedFields` ovan ÄNDRAS ALDRIG av en
+  // korrigering - det ursprungliga, maskinellt extraherade värdet ska
+  // alltid gå att se, oavsett granskningsutfall. Samma FORM som
+  // `proposedFields` (t.ex. ett komplett KeyMetricsResult), inte bara det
+  // enskilda ändrade fältet - enklast för review-UI:t att visa "före/efter"
+  // utan att behöva slå ihop två partiella objekt.
+  correctedFields                Json?                    @map("corrected_fields")
+  // BRF-039 DEL 4: den SENASTE granskningskommentaren - denormaliserad
+  // bekvämlighet för review-UI:t (visa "varför" utan en extra join).
+  // Fullständig historik (samtliga kommentarer över tid) finns i
+  // ExtractedFindingReview nedan.
+  reviewComment                  String?                  @map("review_comment")
+  aiConfidence                   Float?                   @map("ai_confidence")
+  verificationStatus             VerificationStatus       @default(UNVERIFIED) @map("verification_status")
+  verifiedById                   String?                  @map("verified_by_id")
+  verifiedBy                     User?                    @relation(fields: [verifiedById], references: [id])
+  verifiedAt                     DateTime?                @map("verified_at")
+  linkedAgreementId              String?                  @map("linked_agreement_id")
+  linkedAgreement                Agreement?               @relation(fields: [linkedAgreementId], references: [id])
+  // BRF-025B DEL 24/25: precisare spårbarhet än linkedAgreementId ensamt -
+  // vilken SPECIFIK AgreementService ett godkänt fynd faktiskt bidrog till.
+  linkedAgreementServiceId       String?                  @map("linked_agreement_service_id")
+  linkedAgreementService         AgreementService?        @relation(fields: [linkedAgreementServiceId], references: [id], onDelete: SetNull)
+  sourceReferenceId              String                   @map("source_reference_id")
+  sourceReference                SourceReference          @relation(fields: [sourceReferenceId], references: [id])
+  createdAt                      DateTime                 @default(now()) @map("created_at")
+  // BRF-039 DEL 12: append-only granskningshistorik - EN rad per
+  // godkänn/avvisa/korrigera-åtgärd (status FÖRE/EFTER, tidsstämpel,
+  // ev. granskare, ev. korrigeringsvärde/kommentar). Samma etablerade
+  // append-only Evidence-mönster som BrfCandidateEvidence/
+  // DocumentCandidateEvidence redan använder i denna kodbas - ingen ny
+  // generell versions-/eventsourcing-arkitektur.
+  reviews                        ExtractedFindingReview[]
+  // BRF-040 DEL 11/13: denormaliserad bekvämlighet - visar review-UI:t
+  // "Applicerad" utan en extra join. `appliedAt`/`appliedTargetField`
+  // speglar alltid den SENASTE lyckade apply-åtgärden. Källan till sanning
+  // för idempotens/historik är ExtractedFindingApply nedan (en rad per
+  // (findingId, targetField)-par, inte bara det senaste).
+  appliedAt                      DateTime?                @map("applied_at")
+  appliedTargetField             String?                  @map("applied_target_field")
+  applies                        ExtractedFindingApply[]
 
   @@index([documentTextId])
   @@index([brfId])
   @@index([identifiedSupplierId])
   @@index([linkedAgreementId])
+  @@index([linkedAgreementServiceId])
   @@index([sourceReferenceId])
+  @@index([identifiedManagingAgentId])
+  @@index([managementCompanyName])
   @@map("extracted_finding")
+}
+
+// BRF-039 DEL 2/3/12: append-only granskningshistorik för ExtractedFinding.
+// EN rad per faktisk granskningsåtgärd (approve/reject/correct) - inte en
+// mutabel "senaste status", utan en bevarad kedja av status FÖRE→EFTER.
+// Samma lättviktiga append-only-mönster som redan etablerat för
+// BrfCandidateEvidence/DocumentCandidateEvidence/
+// ExternalSourceCandidateEvidence i denna kodbas - INGEN generell
+// versions-/eventsourcing-modell byggd härutöver.
+model ExtractedFindingReview {
+  id              String             @id @default(cuid())
+  findingId       String             @map("finding_id")
+  finding         ExtractedFinding   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  statusBefore    VerificationStatus @map("status_before")
+  statusAfter     VerificationStatus @map("status_after")
+  // Satt ENDAST för en correct-åtgärd - samma form som
+  // ExtractedFinding.correctedFields (en ögonblicksbild av vad som
+  // faktiskt sattes just DÅ, oberoende av om fyndet korrigeras igen
+  // senare).
+  correctedFields Json?              @map("corrected_fields")
+  comment         String?
+  // BRF-039 DEL 12: INGEN fejkad granskaridentitet - `Autentisering: INTE
+  // implementerad` (se DOKUMENTATION.md/CLAUDE.md). Nullable, precis som
+  // `ExtractedFinding.verifiedById` och samtliga andra reviewerUserId-
+  // parametrar i denna kodbas (BrfCandidateService/DocumentDiscoveryService
+  // m.fl.) - lämnas null tills ett riktigt användarsystem finns.
+  reviewedById    String?            @map("reviewed_by_id")
+  reviewedBy      User?              @relation(fields: [reviewedById], references: [id])
+  reviewedAt      DateTime           @default(now()) @map("reviewed_at")
+
+  @@index([findingId])
+  @@index([reviewedById])
+  @@map("extracted_finding_review")
+}
+
+// BRF-040 DEL 5/11/12: append-only audit-logg för det kontrollerade
+// Extraction→Review→Apply-flödet - EN rad per FAKTISKT genomförd
+// (findingId, targetField)-applicering, ALDRIG uppdaterad i efterhand.
+// `@@unique([findingId, targetField])` ger idempotens ett databasnivå-skydd
+// utöver applikationslagrets egen kontroll (samma försvar-i-lager-princip
+// som t.ex. BrfCandidate/DocumentCandidate-dubblettskydden). Skapar INGEN
+// parallell provenance-modell - VÄRDET som skrevs till Brf provenensas
+// alltid via den befintliga BrfFieldEvidence (se brfFieldEvidenceId), denna
+// tabell loggar bara SJÄLVA APPLY-HÄNDELSEN (vilket fynd, vilket mål, när).
+model ExtractedFindingApply {
+  id                 String           @id @default(cuid())
+  findingId          String           @map("finding_id")
+  finding            ExtractedFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  // Nyckeln i apply-target-registry.ts (t.ex. "apartmentCountTotal") - INTE
+  // Brf-kolumnnamnet (som kan skilja sig, se registret).
+  targetField        String           @map("target_field")
+  // Strängliteral ("Brf") snarare än en enum - BRF-040 DEL 7 har bara ETT
+  // målmodell, men fler kan tillkomma senare utan en enum-migration.
+  targetModel        String           @map("target_model")
+  brfId              String           @map("brf_id")
+  brf                Brf              @relation(fields: [brfId], references: [id], onDelete: Cascade)
+  previousValue      String?          @map("previous_value")
+  newValue           String           @map("new_value")
+  brfFieldEvidenceId String           @unique @map("brf_field_evidence_id")
+  brfFieldEvidence   BrfFieldEvidence @relation(fields: [brfFieldEvidenceId], references: [id])
+  appliedAt          DateTime         @default(now()) @map("applied_at")
+  // INGEN fejkad identitet - samma `Autentisering: INTE implementerad`-
+  // princip som ExtractedFindingReview.reviewedById.
+  appliedById        String?          @map("applied_by_id")
+  appliedBy          User?            @relation(fields: [appliedById], references: [id])
+
+  @@unique([findingId, targetField])
+  @@index([brfId, targetField])
+  @@index([appliedById])
+  @@map("extracted_finding_apply")
 }
 
 // ---------------------------------------------------------------------------
@@ -777,8 +1269,41 @@ model DocumentCandidate {
   // Satt när kandidaten faktiskt importerats via BRF-003-pipelinen. Ingen
   // cascade-radering åt något håll - ett Document ska överleva även om
   // kandidatraden av någon anledning skulle tas bort.
-  importedDocumentId String?   @unique @map("imported_document_id")
+  //
+  // BRF-064 DEL 1-3: INTE längre @unique. Två OLIKA kandidat-URL:er för
+  // SAMMA BRF kan legitimt peka på byte-identiskt PDF-innehåll (t.ex. en
+  // omdirigering, eller samma fil länkad två gånger under olika etiketter
+  // på källans sida) - `createDocumentFromBuffer()`s egna
+  // brfId+fileHash-dedup (se Document.@@unique nedan) återanvänder då
+  // korrekt SAMMA Document för båda kandidaterna. Ett @unique-krav här
+  // gjorde det omöjligt att länka en ANDRA kandidat till ett redan
+  // importerat Document - en riktig 150-BRF-körning (BRF-063) triggade
+  // detta konkret (databasens unikhetsfel, inte en applikationsbugg) för
+  // Riksbyggen Brf Mölndalshus nr 3. Flera DocumentCandidate-rader FÅR
+  // alltså nu legitimt peka på samma Document.
+  importedDocumentId String?   @map("imported_document_id")
   importedDocument   Document? @relation(fields: [importedDocumentId], references: [id])
+
+  // BRF-113: dokumentinkorgen. En kandidat ÄR inkorgsraden - ingen
+  // parallell modell. `discoveredAt` är firstSeenAt; `lastSeenAt` uppdateras
+  // vid varje ny observation av samma BRF+URL.
+  fetchStatus          DocumentFetchStatus             @default(UNKNOWN) @map("fetch_status")
+  fetchStatusCheckedAt DateTime?                       @map("fetch_status_checked_at")
+  lastSeenAt           DateTime?                       @map("last_seen_at")
+  /**
+   * T.ex. "BJURFORS", "LUNDIN", "HSB" - skilt från sourceDomain (värdnamn).
+   */
+  provider             String?
+  /**
+   * Varifrån suggestedFiscalYear kom: LINK_TEXT, FILENAME, PDF_TEXT, LISTING m.fl.
+   */
+  fiscalYearBasis      String?                         @map("fiscal_year_basis")
+  reviewOutcome        DocumentCandidateReviewOutcome? @map("review_outcome")
+  reviewNote           String?                         @map("review_note")
+  /**
+   * BRF-113A: persistent audit av varje preview-/importförsök (aldrig binärdata).
+   */
+  importAttempts       DocumentImportAttempt[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -789,6 +1314,9 @@ model DocumentCandidate {
   @@index([brfId])
   @@index([status])
   @@index([identityConfidence])
+  @@index([importedDocumentId])
+  @@index([status, suggestedFiscalYear])
+  @@index([fetchStatus])
   @@map("document_candidate")
 }
 
@@ -797,6 +1325,90 @@ model DocumentCandidate {
 // Skrivs om (deleteMany + createMany) vid varje ny discovery-körning för
 // samma kandidat - evidens är alltid en färsk, aktuell bedömning, till
 // skillnad från status/reviewedAt som är en permanent mänsklig historik.
+// BRF-113A: persistent audit av varje preview-/importförsök i dokumentinkorgen.
+// Själva PDF-bufferten lever fortsatt bara i processminnet (PreviewStore, TTL) -
+// denna rad gör händelsen diagnostiserbar EFTER en backend-omstart. Innehåller
+// aldrig binärdata och aldrig hemligheter. previewId lagras enbart som hash
+// (previewId är en engångsbiljett för commit och får inte läcka via en läsväg).
+enum DocumentImportAttemptStatus {
+  STARTED
+  READY
+  BLOCKED
+  CONFLICT
+  ERROR
+  EXPIRED
+  CANCELLED
+  COMMITTED
+  ALREADY_EXISTS
+}
+
+enum DocumentImportInputMode {
+  MANUAL_UPLOAD
+  SERVER_FETCH
+}
+
+model DocumentImportAttempt {
+  id          String            @id @default(cuid())
+  candidateId String            @map("candidate_id")
+  candidate   DocumentCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  brfId       String            @map("brf_id")
+  brf         Brf               @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  organisationNumber   String?                 @map("organisation_number")
+  inputMode            DocumentImportInputMode @map("input_mode")
+  documentTypeExpected DocumentType?           @map("document_type_expected")
+  fiscalYearExpected   Int?                    @map("fiscal_year_expected")
+
+  originalFileName String? @map("original_file_name")
+  fileSizeBytes    Int?    @map("file_size_bytes")
+  fileHash         String? @map("file_hash")
+
+  sourceKind      String          @map("source_kind")
+  provider        String?
+  discoveryMethod DiscoveryMethod @map("discovery_method")
+  sourcePageUrl   String?         @map("source_page_url")
+  documentUrl     String          @map("document_url")
+
+  startedAt   DateTime                    @default(now()) @map("started_at")
+  completedAt DateTime?                   @map("completed_at")
+  status      DocumentImportAttemptStatus @default(STARTED)
+
+  identifiedOrganisationNumber String?       @map("identified_organisation_number")
+  identifiedBrfMatch           Boolean?      @map("identified_brf_match")
+  identifiedDocumentType       DocumentType? @map("identified_document_type")
+  identifiedFiscalYear         Int?          @map("identified_fiscal_year")
+  identifiedFiscalYearBasis    String?       @map("identified_fiscal_year_basis")
+  identityVerdict              String?       @map("identity_verdict")
+  yearVerdict                  String?       @map("year_verdict")
+  documentTypeVerdict          String?       @map("document_type_verdict")
+
+  warnings            String[] @default([])
+  blockers            String[] @default([])
+  blockCode           String?  @map("block_code")
+  duplicateStatus     String?  @map("duplicate_status")
+  duplicateDocumentId String?  @map("duplicate_document_id")
+
+  previewIdHash    String?   @map("preview_id_hash")
+  previewExpiresAt DateTime? @map("preview_expires_at")
+
+  commitAttemptedAt DateTime? @map("commit_attempted_at")
+  commitResult      String?   @map("commit_result")
+  commitError       String?   @map("commit_error")
+  documentId        String?   @map("document_id")
+  document          Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  errorMessage      String?   @map("error_message")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([candidateId])
+  @@index([brfId])
+  @@index([status])
+  @@index([previewIdHash])
+  @@index([startedAt])
+  @@map("document_import_attempt")
+}
+
 model DocumentCandidateEvidence {
   id          String               @id @default(cuid())
   candidateId String               @map("candidate_id")
@@ -828,6 +1440,57 @@ model DiscoveryRun {
 }
 
 // ---------------------------------------------------------------------------
+// BRF-053: jobbstatus/progress för batch-import av DocumentCandidate.
+// Återanvänder BRF-052:s minimala step-vokabulär (currentStep/totalSteps/
+// stepName/stepHistory) rakt av - MEDVETET ingen ny items-tabell (jämför
+// BulkDiscoveryRunItem): per-dokument-utfall (IMPORTED/FAILED + notes) finns
+// redan på DocumentCandidate självt (se DEL 1-inventeringen), så en run
+// behöver bara minnas VILKA kandidat-ID:n som ingick (candidateIds, en JSON-
+// array) för att kunna slå upp deras nuvarande status i efterhand - att
+// duplicera det i en egen items-rad hade varit ett parallellt felsystem,
+// uttryckligen förbjudet av sprintuppdraget (DEL 13).
+// ---------------------------------------------------------------------------
+
+enum DocumentImportBatchStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model DocumentImportBatchRun {
+  id     String                    @id @default(cuid())
+  status DocumentImportBatchStatus @default(PENDING)
+
+  // De DocumentCandidate-ID:n användaren valde vid starttillfället - fryst
+  // ögonblicksbild (samma princip som BulkDiscoveryRun/BrfPopulationDiscoveryRun:
+  // en run beskriver vad som FAKTISKT begärdes, inte ett levande urval).
+  candidateIds Json @map("candidate_ids")
+
+  currentStep Int?    @map("current_step")
+  totalSteps  Int?    @map("total_steps")
+  stepName    String? @map("step_name")
+  stepHistory Json?   @map("step_history")
+
+  // DEL 5/6: verkliga räknare, uppdaterade ETT item i taget - aldrig en
+  // uppskattning. currentItemLabel är en kort, användarvänlig etikett
+  // ("Brf Topasgården — Årsredovisning 2024"), ALDRIG PDF-innehåll/rå text
+  // (DEL 6: "lagra inte stora textblock/PDF-innehåll/känsliga debug-data").
+  totalItems       Int     @default(0) @map("total_items")
+  processedItems   Int     @default(0) @map("processed_items")
+  failedItems      Int     @default(0) @map("failed_items")
+  currentItemLabel String? @map("current_item_label")
+
+  startedAt    DateTime  @default(now()) @map("started_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  completedAt  DateTime? @map("completed_at")
+  errorMessage String?   @map("error_message")
+
+  @@index([status])
+  @@map("document_import_batch_run")
+}
+
+// ---------------------------------------------------------------------------
 // Externa källor / webbcrawl (nästa datainsamlingssprint efter Bolagsverket).
 // Samma grundprincip som Bolagsverket-integrationen: extern information
 // lagras som källa/kandidat/fynd och skriver ALDRIG automatiskt till Brf.
@@ -856,6 +1519,14 @@ enum ExternalSourceCandidateStatus {
   REJECTED
   CRAWLED
   CRAWL_FAILED
+  // BRF-072A DEL 8/9: en BRF_WEBSITE-kandidat vars (normaliserade) URL redan
+  // är EXAKT densamma som Brf.website - inget mänskligt beslut återstår.
+  // Medvetet EGEN status (inte REJECTED - kandidaten är inte fel, den är
+  // redan aktiv; inte APPROVED - ingen skriver fabricerad appliedAt/
+  // appliedById för en historisk website som kan ha satts långt innan denna
+  // granskningsmodell fanns, se DEL 8:s uttryckliga förbud mot att gissa
+  // historik). Endast BRF_WEBSITE-kandidater får denna status.
+  SAME_AS_CURRENT
 }
 
 // Fälten crawlern försöker extrahera (generiskt lager - se
@@ -899,8 +1570,19 @@ model ExternalSourceCandidate {
   discoveredAt    DateTime        @default(now()) @map("discovered_at")
   // Återanvänder DiscoveryMethod (BRF_WEBSITE för Brf.website-baserad
   // autoupptäckt, MANUAL för en människa som lägger till en förvaltar-/
-  // mäklarsida) istället för en parallell enum med samma betydelse.
+  // mäklarsida, SEARCH för BRF-024D:s SearchProvider-baserade upptäckt)
+  // istället för en parallell enum med samma betydelse.
   discoveryMethod DiscoveryMethod @map("discovery_method")
+  // BRF-024D DEL 11/27: fritextfält för discovery-provenance (t.ex. vilken
+  // sökfråga/provider/rank som hittade denna kandidat) - EXAKT samma fält
+  // och syfte som DocumentCandidate.notes redan har (modellerna beskrivs
+  // uttryckligen som strukturellt likvärdiga ovan). Enda schemaändringen i
+  // BRF-024D: observationslagret för själva förhandsgranskningen (DEL 11)
+  // är medvetet ren in-memory/API-respons (samma mönster som
+  // DocumentDiscoveryService.previewAnnualReportDiscovery, BRF-024C) - det
+  // är bara när en kandidat FAKTISKT skapas som provenance behöver bevaras
+  // i databasen, och då räcker detta enda extra fältet.
+  notes           String?
 
   status             ExternalSourceCandidateStatus     @default(PENDING)
   identityConfidence IdentityConfidence                @default(LOW) @map("identity_confidence")
@@ -909,6 +1591,17 @@ model ExternalSourceCandidate {
   reviewedAt   DateTime? @map("reviewed_at")
   reviewedById String?   @map("reviewed_by_id")
   reviewedBy   User?     @relation(fields: [reviewedById], references: [id])
+
+  // BRF-069 DEL 1/9: samma mönster som BoardMember/BrfContact (BRF-049) -
+  // en granskning ("kandidaten är korrekt bedömd") är INTE detsamma som en
+  // apply ("denna URL är nu skriven till Brf.website"). Ingen ny status-
+  // enum-post (status förblir APPROVED/REJECTED - "godkänd" och "applicerad"
+  // är två skilda, sekventiella mänskliga beslut). Ingen separat apply-
+  // loggmodell - raden ÄR redan append-only (aldrig raderad), så
+  // appliedAt/appliedById på raden själv räcker som fullständig spårbarhet.
+  appliedAt   DateTime? @map("applied_at")
+  appliedById String?   @map("applied_by_id")
+  appliedBy   User?     @relation("ExternalSourceCandidateAppliedBy", fields: [appliedById], references: [id])
 
   lastCrawledAt DateTime? @map("last_crawled_at")
   crawlError    String?   @map("crawl_error")
@@ -923,6 +1616,7 @@ model ExternalSourceCandidate {
   @@unique([brfId, url])
   @@index([brfId])
   @@index([status])
+  @@index([appliedById])
   @@map("external_source_candidate")
 }
 
@@ -1021,18 +1715,76 @@ model BoardMember {
   brfId String @map("brf_id")
   brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
 
-  name           String
-  role           BoardRole
+  name                  String
+  role                  BoardRole
   // BRF-016 §4: originaltexten källan faktiskt använde (t.ex.
   // "Styrelseordförande"), bevarad även när `role` normaliserats till
   // ORDFORANDE. Null för äldre rader från BRF-015 samt manuella poster där
   // användaren väljer rollen direkt ur en lista (ingen originaltext att spara).
-  roleSourceText String?   @map("role_source_text")
-  email          String?
-  phone          String?
+  roleSourceText        String?                   @map("role_source_text")
+  email                 String?
+  phone                 String?
+  // BRF-142 STEG 2: stabil, deterministisk identitetsnyckel INOM denna BRF
+  // (normaliserat namn - trim/lowercase/diakritik-strippat/whitespace-
+  // kollapsat, se computePersonKey() i board-contact.service.ts). Gör det
+  // möjligt att gruppera SAMMA persons rader över flera årsredovisningar/
+  // källor utan att anta att `name` är identiskt tecken-för-tecken, och utan
+  // en global persondatabas (scope är uttryckligen BARA denna BRF - se
+  // CLAUDE.md-principen "ingen global persondatabas om det inte behövs").
+  // Null för rader skapade FÖRE denna sprint tills en engångs bakåtfyllning
+  // körs (ren normalisering av redan känt `name` - ingen gissning).
+  personKey             String?                   @map("person_key")
+  // BRF-142 STEG 4/12/18: satt ENDAST när telefon/e-post kommer från en
+  // KÄLLA SOM SKILJER SIG från radens egen sourceReference/documentId
+  // (i praktiken: STEG 12:s "Lägg till kontaktuppgift efter manuell
+  // personsökning"-flöde, eller en vanlig redigering av ett befintligt
+  // kontaktfält). Null betyder "kontaktuppgiften delar radens vanliga
+  // proveniens" (webbcrawl/dokument/den ursprungliga manuella skapelsen) -
+  // UI:t (ProvenanceInfo) faller då tillbaka på den befintliga
+  // sourceReference-baserade visningen, se board-contact-provenance.ts.
+  // ALDRIG satt av automatisk crawl (se upsertBoardMember) annat än
+  // AUTOMATIC_PUBLIC_ROLE_SOURCE - ingen scraping av personsöktjänster
+  // skriver någonsin hit (CLAUDE.md/sprintuppdragets STEG 6-förbud).
+  contactMethod         ContactAcquisitionMethod? @map("contact_method")
+  contactSourceLabel    String?                   @map("contact_source_label")
+  contactSourceUrl      String?                   @map("contact_source_url")
+  contactComment        String?                   @map("contact_comment")
+  contactRegisteredAt   DateTime?                 @map("contact_registered_at")
+  contactRegisteredById String?                   @map("contact_registered_by_id")
+  contactRegisteredBy   User?                     @relation("BoardMemberContactRegisteredBy", fields: [contactRegisteredById], references: [id])
   // Fritext, t.ex. "2024/2025" - BRF:ers verksamhetsår är sällan ett enda
   // heltal (löper ofta stämma-till-stämma över årsskiften).
-  termYear       String?   @map("term_year")
+  termYear              String?                   @map("term_year")
+  // BRF-021B: räkenskapsåret en ÅRSREDOVISNING avser (t.ex. 2025) - till
+  // skillnad från termYear (fritext, webbkällors egen "2024/2025"-notation)
+  // är detta ett strikt, filterbart heltal SATT ENDAST för dokumentbaserade
+  // fynd (documentId != null). Detta är den avgörande extra nyckeln som gör
+  // det möjligt att importera FLERA års årsredovisningar utan att en senare
+  // import skriver över en tidigare - se BoardExtractionService, som
+  // dedupar på (brfId, documentId, role, name, reportingYear) istället för
+  // BoardContactService.upsertBoardMember()s webbcrawl-nyckel (brfId, role,
+  // name) som medvetet saknar en årsdimension (en webbsida beskriver bara
+  // "styrelsen just nu", aldrig flera historiska år samtidigt).
+  reportingYear         Int?                      @map("reporting_year")
+
+  // BRF-120D: personens styrelseperiod, om årsredovisningen uttryckligen
+  // anger den (tabellform eller löptext - ingen specifik kolumnrubrik
+  // krävs av extraktorn, se annual-report-board-extractor.ts). `null`
+  // betyder "inte angivet i källan", ALDRIG en gissning (t.ex. härledd
+  // från reportingYear/dokumentdatum/årsstämma). Endast fullständiga,
+  // kalendermässigt giltiga datum lagras här - ett bart årtal eller
+  // "månad ÅÅÅÅ" bevaras i stället ordagrant i `note`.
+  startDate DateTime? @map("start_date")
+  endDate   DateTime? @map("end_date")
+  // BRF-120D: dokumentets sakliga notering (t.ex. "avgått p.g.a.
+  // avflyttning"), whitespace-normaliserad men ALDRIG omskriven/sammanfattad.
+  note      String?   @map("note")
+
+  // BRF-049 DEL 2: klassificerad från SAMMA sidtext som fyndet (satt av
+  // BoardContactService.upsertBoardMember, ENDAST för webbcrawl-fynd -
+  // null för dokument-/manuellt registrerade rader, där aktualitet inte är
+  // en meningsfull fråga på samma sätt). Se RecencyLevel-kommentaren.
+  recencyLevel RecencyLevel? @map("recency_level")
 
   firstObservedAt DateTime @default(now()) @map("first_observed_at")
   lastObservedAt  DateTime @default(now()) @map("last_observed_at")
@@ -1043,6 +1795,19 @@ model BoardMember {
   // av en senare crawl (se BoardContactService.upsertBoardMember: rör aldrig
   // verificationStatus/rejectionReason på en redan granskad rad).
   rejectionReason    String?            @map("rejection_reason")
+
+  // BRF-049 DEL 3/8: skilt från reviewedAt/reviewedById nedan - en granskning
+  // ("uppgiften stämmer") är INTE detsamma som en apply ("uppgiften är nu
+  // bekräftad AKTUELL masterdata", se board-apply-eligibility.ts). Ingen
+  // separat apply-loggmodell (jfr ExtractedFindingApply) - till skillnad
+  // från managingAgentId (ETT delat skalärfält flera fynd kan konkurrera om
+  // och som därför behöver en previousValue/newValue-logg) SKRIVER apply
+  // ALDRIG till något annat ställe - raden ÄR redan masterdatan, och är
+  // redan append-only (aldrig raderad, se §20) - appliedAt/appliedById på
+  // raden själv ÄR den fullständiga spårbarheten.
+  appliedAt   DateTime? @map("applied_at")
+  appliedById String?   @map("applied_by_id")
+  appliedBy   User?     @relation("BoardMemberAppliedBy", fields: [appliedById], references: [id])
 
   sourceReferenceId String          @map("source_reference_id")
   sourceReference   SourceReference @relation(fields: [sourceReferenceId], references: [id])
@@ -1069,10 +1834,40 @@ model BoardMember {
 
   @@index([brfId])
   @@index([brfId, role])
+  @@index([brfId, personKey])
   @@index([sourceReferenceId])
   @@index([externalSourceCandidateId])
   @@index([documentId])
+  @@index([documentId, reportingYear])
+  @@index([appliedById])
+  @@index([contactRegisteredById])
   @@map("board_member")
+}
+
+// BRF-021C DEL 2: skiljer BrfContact-raden mellan tre kontaktkategorier som
+// TIDIGARE (BRF-015/016) alla omedvetet delade samma odiskriminerade rad.
+// BRF_GENERAL - föreningens allmänna kanal (styrelsen@/info@, ingen roll).
+// BOARD_ROLE  - en ROLLBASERAD brevlåda (ordforande@/kassor@) - `role` satt,
+//               INGEN specifik person; skiljs uttryckligen från BoardMember
+//               (som alltid är en namngiven person).
+// MANAGING_AGENT - förvaltarens egen kontaktväg för DENNA BRF - `role`
+//               ska ALDRIG sättas här (en förvaltare är inte styrelsen,
+//               se CLAUDE.md/sprintens DEL 28 "ingen dataförväxling").
+enum BrfContactCategory {
+  BRF_GENERAL
+  BOARD_ROLE
+  MANAGING_AGENT
+}
+
+// BRF-021C DEL 12: förvaltningstyp - satt ENDAST när källtexten själv
+// uttryckligen anger typen (t.ex. "ekonomisk förvaltare"/"teknisk
+// förvaltare") - aldrig gissad utifrån organisationens namn.
+enum ManagingAgentContactType {
+  ECONOMIC
+  TECHNICAL
+  ADMINISTRATIVE
+  PROPERTY_CARETAKER
+  OTHER
 }
 
 // BRF-gemensam kontaktuppgift (INTE en specifik person) - t.ex. föreningens
@@ -1080,14 +1875,37 @@ model BoardMember {
 // eftersom fältformen skiljer sig (ingen namn/roll) och för att undvika en
 // nullable-tung sammanslagen tabell. Skriver ALDRIG till Brf.email/
 // Brf.website (samma grundprincip som allt annat externt i detta system).
+//
+// BRF-021C: `category` (default BRF_GENERAL, bakåtkompatibelt med samtliga
+// befintliga rader) diskriminerar BLAND SAMMA TABELL istället för tre
+// parallella modeller (CLAUDE.md/sprintens DEL 1: "skapa inte parallella
+// modeller om befintliga modeller räcker") - `role`/`managingAgentId`/
+// `agentType`/`contactPersonName` är bara relevanta för respektive kategori,
+// se kommentaren på BrfContactCategory. `label` är en fri, kort etikett för
+// vad kontaktvägen FAKTISKT är (t.ex. "Kontaktformulär", DEL 10) - inte en
+// kategori i sig.
 model BrfContact {
   id    String @id @default(cuid())
   brfId String @map("brf_id")
   brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
 
+  category BrfContactCategory @default(BRF_GENERAL)
+  // Endast för category=BOARD_ROLE - vilken roll brevlådan representerar.
+  role     BoardRole?
+  label    String?
+
   email      String?
   phone      String?
   contactUrl String? @map("contact_url")
+
+  // Endast för category=MANAGING_AGENT - se BrfContactCategory.
+  managingAgentId   String?                   @map("managing_agent_id")
+  managingAgent     ManagingAgent?            @relation(fields: [managingAgentId], references: [id], onDelete: SetNull)
+  agentType         ManagingAgentContactType? @map("agent_type")
+  contactPersonName String?                   @map("contact_person_name")
+
+  // BRF-049 DEL 2: se motsvarande fält/kommentar på BoardMember.
+  recencyLevel RecencyLevel? @map("recency_level")
 
   firstObservedAt DateTime @default(now()) @map("first_observed_at")
   lastObservedAt  DateTime @default(now()) @map("last_observed_at")
@@ -1096,6 +1914,11 @@ model BrfContact {
   verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
   // BRF-016 §11: se motsvarande fält/kommentar på BoardMember.
   rejectionReason    String?            @map("rejection_reason")
+
+  // BRF-049 DEL 4/8: se motsvarande fält/kommentar på BoardMember.
+  appliedAt   DateTime? @map("applied_at")
+  appliedById String?   @map("applied_by_id")
+  appliedBy   User?     @relation("BrfContactAppliedBy", fields: [appliedById], references: [id])
 
   sourceReferenceId String          @map("source_reference_id")
   sourceReference   SourceReference @relation(fields: [sourceReferenceId], references: [id])
@@ -1113,9 +1936,12 @@ model BrfContact {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([brfId])
+  @@index([brfId, category])
   @@index([sourceReferenceId])
   @@index([externalSourceCandidateId])
   @@index([documentId])
+  @@index([managingAgentId])
+  @@index([appliedById])
   @@map("brf_contact")
 }
 
@@ -1488,7 +2314,18 @@ enum BrfPopulationSource {
   // svenskbrf.se:s öppna, paginerade kommun-/ortkatalog (/forening/{ort}/) -
   // den KÄLLA som faktiskt användes för Partille-piloten, se BRF-019A/B.
   SVENSKBRF_DIRECTORY
+  // BRF-023B: SCB:s allmänna Företagsregister (mTLS-API, BRF-023A) - den
+  // OFFICIELLA juridiska populationskällan per säteskommun (Juridisk form
+  // 53 = Bostadsrättsföreningar). Medvetet SKILD från BULK_FILE (som avsåg
+  // en fri Bolagsverket-bulkfil, aldrig implementerad) - detta är det
+  // avgiftsbelagda, certifikatautentiserade API:et.
+  SCB_BUSINESS_REGISTRY
   MANUAL
+  // BRF-052 DEL 2/3: en ENDA körning som gör SCB (primär population) följt
+  // av SvenskBrf (kompletterande, se BrfCandidate.svenskBrfObservedAt) -
+  // MEDVETET inte en tredje, fristående provider/pipeline, bara en egen
+  // körnings-etikett för denna specifika, sammanslagna ordning.
+  SCB_AND_SVENSKBRF
 }
 
 // BRF-019I: utökad (icke-destruktivt - befintliga MUNICIPALITY-rader
@@ -1509,6 +2346,21 @@ enum BrfPopulationRunStatus {
   RUNNING
   COMPLETED
   FAILED
+  // BRF-019J DEL 13: ENDAST använd av mode=PREVIEW (§DEL 22 - discovery-
+  // semantiken lämnas orörd). Sätts när ett pågående preview-jobb avbryts
+  // via cancelRequestedAt innan det hunnit slutföras naturligt.
+  CANCELLED
+}
+
+// BRF-019J DEL 2: PREVIEW och DISCOVERY delar SAMMA run-modell/status-
+// maskin/orphan recovery-mönster (istället för en parallell jobbmodell) -
+// men är entydigt skiljbara via detta fält. PREVIEW får ALDRIG skapa en
+// BrfCandidate (se den databastrigger som verkställer detta i migrationen
+// 20260820_brf_019j_preview_run, samt BrfPopulationDiscoveryService.
+// executePreview()).
+enum BrfPopulationRunMode {
+  DISCOVERY
+  PREVIEW
 }
 
 enum BrfCandidateStatus {
@@ -1537,19 +2389,72 @@ enum BrfCandidateVerificationOutcome {
   NOT_VERIFIABLE
 }
 
+// BRF-056 DEL 1: strukturerad, mänskligt/verifierat geografiskt beslut -
+// SKILT från maskinellt observerade adressfält (bolagsverketPostalCity m.fl.,
+// BRF-055B). Persisteras EXPLICIT eftersom den bakomliggande slutsatsen
+// (t.ex. "org.nr funnet exakt i Göteborgs egen SCB-population") kräver en
+// riktad, per-kandidat kontroll som INTE går att härleda på nytt vid varje
+// eligibility-anrop från lösa textfält (se BRF-055B DEL 3-4). `null` betyder
+// "aldrig geografiskt granskad" - SKILT från INSUFFICIENT_EVIDENCE ("granskad
+// men resultatet var oklart"), men båda blockerar SvenskBRF-only-vägen i
+// bulk-approval-eligibility.ts (se BRF-056 DEL 3).
+enum GeographicVerificationStatus {
+  CONFIRMED_TARGET_MUNICIPALITY
+  CONFIRMED_OTHER_MUNICIPALITY
+  INSUFFICIENT_EVIDENCE
+  SOURCE_DATA_ERROR
+}
+
+// BRF-081: ett mänskligt PROMOTION-beslut (Candidate -> Brf), separat från
+// candidateStatus (discovery-granskning). APPROVE_FOR_PROMOTION skapar
+// ALDRIG en Brf på egen hand - det är endast ett framtida godkännande som
+// en senare, egen sprint kan agera på (se CLAUDE.md DEL 14/15).
+enum PromotionReviewDecision {
+  APPROVE_FOR_PROMOTION
+  REJECT
+  KEEP_REVIEW
+}
+
 // En körning av Population Discovery mot ETT geografiskt scope (i BRF-019B
 // endast MUNICIPALITY/"Partille" tillåtet i produktion - se
 // BrfPopulationDiscoveryService). Speglar BulkDiscoveryRuns roll som
 // körningshistorik, men för ett strukturellt annat problem (se ovan).
 model BrfPopulationDiscoveryRun {
-  id         String                 @id @default(cuid())
-  source     BrfPopulationSource
-  scopeType  BrfPopulationScopeType @default(MUNICIPALITY) @map("scope_type")
-  scopeValue String                 @map("scope_value")
+  id               String                 @id @default(cuid())
+  source           BrfPopulationSource
+  // BRF-019J DEL 2/3: DISCOVERY (default, bakåtkompatibelt med samtliga
+  // befintliga rader) eller PREVIEW - se BrfPopulationRunMode.
+  mode             BrfPopulationRunMode   @default(DISCOVERY)
+  scopeType        BrfPopulationScopeType @default(MUNICIPALITY) @map("scope_type")
+  scopeValue       String                 @map("scope_value")
+  // BRF-019J DEL 3: samma klassificering som DiscoveryScopeAuthorization
+  // redan lagrar (se classifyScope) - tidigare beräknad men aldrig sparad
+  // på själva körningsraden. Null om scopet inte kunde klassificeras.
+  municipalityCode String?                @map("municipality_code")
+  municipalityName String?                @map("municipality_name")
 
-  status      BrfPopulationRunStatus @default(PENDING)
-  startedAt   DateTime               @default(now()) @map("started_at")
-  completedAt DateTime?              @map("completed_at")
+  status            BrfPopulationRunStatus @default(PENDING)
+  startedAt         DateTime               @default(now()) @map("started_at")
+  completedAt       DateTime?              @map("completed_at")
+  // BRF-052 DEL 7: minimal, additiv jobbstatusmodell - namngivna, verkliga
+  // steg (aldrig en gissad procentandel av "hela jobbet"). Nullable/utan
+  // default - null för samtliga rader skapade FÖRE denna sprint, och för
+  // körningstyper som inte (ännu) rapporterar steg. `totalSteps` är fixt
+  // per körningstyp (t.ex. 5 för kombinerad SCB+SvenskBrf-discovery, se
+  // combined-discovery.service.ts), inte uträknat dynamiskt.
+  currentStep       Int?                   @map("current_step")
+  totalSteps        Int?                   @map("total_steps")
+  stepName          String?                @map("step_name")
+  // BRF-052 DEL 11: enkel steghistorik - en JSON-array av
+  // {step, label, status: "DONE"|"ACTIVE", detail?, completedAt?} i
+  // kronologisk ordning. Medvetet INGET nytt loggsystem/ny tabell -
+  // "en enkel steghistorik räcker" (sprintuppdraget DEL 11).
+  stepHistory       Json?                  @map("step_history")
+  // BRF-019J DEL 13: satt av användaren för att begära avbrytning av ett
+  // PÅGÅENDE preview-jobb (samma mönster som BulkDiscoveryRun.
+  // cancelRequestedAt, BRF-017) - jobbet pollar detta fält självt och
+  // avslutar sig självt kooperativt, se executePreview().
+  cancelRequestedAt DateTime?              @map("cancel_requested_at")
 
   // Rå statistik från källan (§23) - hur många poster källan faktiskt
   // returnerade INNAN filtrering på organisationsform.
@@ -1561,6 +2466,22 @@ model BrfPopulationDiscoveryRun {
   newCandidates Int @default(0) @map("new_candidates")
   conflicts     Int @default(0) @map("conflicts")
   errors        Int @default(0) @map("errors")
+
+  // BRF-019J DEL 6: källkvalitetsräknare från providerns crawl - deterministiskt
+  // uppmätta av SvenskBrfPopulationProvider (se PopulationFetchQuality),
+  // ALDRIG gissade. Delas av DISCOVERY och PREVIEW (samma provider-anrop).
+  catalogPagesFetched  Int @default(0) @map("catalog_pages_fetched")
+  catalogEntriesFound  Int @default(0) @map("catalog_entries_found")
+  detailPagesAttempted Int @default(0) @map("detail_pages_attempted")
+  detailPagesSucceeded Int @default(0) @map("detail_pages_succeeded")
+  detailPagesFailed    Int @default(0) @map("detail_pages_failed")
+  timeouts             Int @default(0) @map("timeouts")
+  http404              Int @default(0) @map("http_404")
+  redirectFailures     Int @default(0) @map("redirect_failures")
+  otherHttpErrors      Int @default(0) @map("other_http_errors")
+  parseErrors          Int @default(0) @map("parse_errors")
+  duplicatesRemoved    Int @default(0) @map("duplicates_removed")
+  hubLinksExcluded     Int @default(0) @map("hub_links_excluded")
 
   // BRF-019E §7: live-progress för Bolagsverket-verifieringssteget. Räknas
   // ENDAST för match.kind === 'NEW' poster som faktiskt anropar Bolagsverket
@@ -1578,13 +2499,213 @@ model BrfPopulationDiscoveryRun {
   // re-observation räknas i newCandidates men INTE här.
   candidatesCreated   Int @default(0) @map("candidates_created")
 
+  // BRF-057 DEL 4: minsta möjliga, genuint härledbar item-progress för den
+  // DELADE per-post-loopen (`processCandidateRecords()`,
+  // scb-population-discovery.service.ts) - samma fältnamn som
+  // BrfBulkApprovalRun (BRF-054) för konsekvens. SKILT från
+  // `verificationPending` (som räknar EN specifik delmängd - poster som
+  // faktiskt behöver ett Bolagsverket-anrop - och redan finns/används av
+  // den separata, äldre SvenskBRF-only-loopen i
+  // brf-population-discovery.service.ts): `totalItems`/`processedItems`
+  // räknar loopens FULLSTÄNDIGA population (samtliga poster källan
+  // returnerade), och sätts/nollställs om VID VARJE ANROP av
+  // processCandidateRecords() - alltså per pass (SCB-passet, sedan
+  // SvenskBrf-passet), inte kumulativt över hela körningen (till skillnad
+  // från övriga räknare ovan, som är increment-baserade över passen).
+  totalItems       Int     @default(0) @map("total_items")
+  processedItems   Int     @default(0) @map("processed_items")
+  currentItemLabel String? @map("current_item_label")
+
+  // BRF-023B DEL 5/9/11/30: SCB-specifika räknare - alltid 0 för
+  // SvenskBRF-körningar (den providern har varken ett count-steg eller ett
+  // separat "redan kandidat i BrfCandidate"-begrepp under preview). Helt
+  // additiva fält (§3 i CLAUDE.md-mandatet) - rör INGEN befintlig
+  // SvenskBRF-kod eller data.
+  existingCandidates Int     @default(0) @map("existing_candidates")
+  invalidOrgNumbers  Int     @default(0) @map("invalid_org_numbers")
+  // DEL 5: count > SCB_MAX_FETCH_ROWS (2000) - körningen stoppades INNAN
+  // fetch, kommunen kräver en separat, ej implementerad partitioneringsstrategi.
+  blockedTooLarge    Boolean @default(false) @map("blocked_too_large")
+
   errorMessage String? @map("error_message")
 
   candidates BrfCandidate[]
+  samples    BrfPopulationRunSample[]
 
   @@index([scopeType, scopeValue])
   @@index([status])
+  @@index([mode, scopeValue])
   @@map("brf_population_discovery_run")
+}
+
+// BRF-019J DEL 8/9: en BEGRÄNSAD, representativ provrad - antingen en
+// matchad post (kind=MATCH, upp till PREVIEW_DETAIL_LIMIT nya kandidater
+// per körning) eller ett felprov för källkvalitetsutredning (kind=ERROR,
+// max 10 per felkategori, se PopulationFetchQuality). Detta ÄR den
+// persisterade motsvarigheten till det tidigare helt efemära
+// `PopulationPreviewCandidate[]`-svaret (BRF-019H) - full population
+// (~1800 poster för Göteborg) lagras MEDVETET inte här (§DEL 8: "gör inte
+// modellen onödigt tung"), bara det begränsade urvalet UI:t faktiskt visar.
+enum BrfPopulationRunSampleKind {
+  MATCH
+  ERROR
+}
+
+model BrfPopulationRunSample {
+  id    String                     @id @default(cuid())
+  runId String                     @map("run_id")
+  run   BrfPopulationDiscoveryRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  kind  BrfPopulationRunSampleKind
+
+  // Satt endast för kind=MATCH: "NEW" | "EXACT_MATCH" | "IDENTITY_CONFLICT"
+  // (samma strängar som MatchResult.kind, se matcher/existing-brf-matcher.ts).
+  matchResult   String? @map("match_result")
+  // Satt endast för kind=ERROR: "TIMEOUT" | "HTTP_404" | "REDIRECT_FAILURE" |
+  // "OTHER_HTTP_ERROR" | "PARSE_ERROR" (samma kategorier som
+  // PopulationErrorSample.category).
+  errorCategory String? @map("error_category")
+
+  name               String?
+  organisationNumber String? @map("organisation_number")
+  sourceUrl          String? @map("source_url")
+  errorMessage       String? @map("error_message")
+
+  // BRF-024A DEL 8/17: additiva fält (satta ENDAST för kind=MATCH-rader
+  // från SCB, aldrig från SvenskBRF/andra källor - null där de saknas,
+  // ALDRIG gissade) - samma rådata som redan fanns i den inlästa
+  // `PopulationRecordInput` vid klassificeringstillfället, bara tidigare
+  // aldrig sparad. Undviker en NY SCB-hämtning bara för att kunna visa
+  // rikare metadata för en "saknas helt"-post eller upptäcka en
+  // kommun-diskrepans för en redan existerande kandidat.
+  address                  String?
+  postalCode               String?   @map("postal_code")
+  city                     String?
+  county                   String?
+  organisationForm         String?   @map("organisation_form")
+  registrationDate         DateTime? @map("registration_date")
+  sourceStatus             String?   @map("source_status")
+  municipalityAtSource     String?   @map("municipality_at_source")
+  municipalityCodeAtSource String?   @map("municipality_code_at_source")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([runId, kind])
+  @@map("brf_population_run_sample")
+}
+
+// BRF-023E DEL 7: EGEN, minimal modell istället för att återanvända
+// `BrfPopulationDiscoveryRun`/`BrfPopulationRunSample` - dessa är byggda
+// kring en helt annan semantik (Bolagsverket-verifiering, crawl-kvalitet,
+// BrfCandidate-skapande) som en kontaktpreview inte har någon av. Att
+// bolta på ett dussin nya, för alla ANDRA radtyper irrelevanta kolumner
+// hade gjort båda modellerna svårare att förstå (samma resonemang som
+// motiverade BRF-023C2:s `ScbPopulationDiscrepancyCheck`). Återanvänder
+// DÄREMOT `BrfPopulationRunStatus` oförändrad - exakt samma
+// PENDING/RUNNING/COMPLETED/FAILED/CANCELLED-livscykel passar perfekt.
+model ScbContactPreviewRun {
+  id               String @id @default(cuid())
+  municipalityCode String @map("municipality_code")
+  municipalityName String @map("municipality_name")
+
+  status            BrfPopulationRunStatus @default(PENDING)
+  startedAt         DateTime               @default(now()) @map("started_at")
+  completedAt       DateTime?              @map("completed_at")
+  // DEL 11: samma kooperativa avbrytningsmönster som
+  // BrfPopulationDiscoveryRun.cancelRequestedAt (BRF-019J) - jobbet pollar
+  // detta fält självt mellan säkra steg.
+  cancelRequestedAt DateTime?              @map("cancel_requested_at")
+  // DEL 12: den senaste tekniska felorsaken - ALDRIG certifikat/hemligheter.
+  errorMessage      String?                @map("error_message")
+  // DEL 6: satt när SCB-hämtningen faktiskt genomfördes (skiljer sig från
+  // completedAt om matchning/persistering av poster tar ytterligare tid).
+  fetchedAt         DateTime?              @map("fetched_at")
+
+  populationTotal             Int @default(0) @map("population_total")
+  // DEL 8: hur många poster som hittills bearbetats - denominator för
+  // "processed / populationTotal" är alltid `populationTotal` (känd
+  // direkt efter count-steget, INNAN fetch/matchning påbörjas).
+  processed                   Int @default(0)
+  matchedBrfCount             Int @default(0) @map("matched_brf_count")
+  noBrfCount                  Int @default(0) @map("no_brf_count")
+  withPhoneCount              Int @default(0) @map("with_phone_count")
+  withEmailCount              Int @default(0) @map("with_email_count")
+  withBothCount               Int @default(0) @map("with_both_count")
+  withoutContactCount         Int @default(0) @map("without_contact_count")
+  newPhoneCount               Int @default(0) @map("new_phone_count")
+  newEmailCount               Int @default(0) @map("new_email_count")
+  existingPhoneCount          Int @default(0) @map("existing_phone_count")
+  existingEmailCount          Int @default(0) @map("existing_email_count")
+  differentExistingValueCount Int @default(0) @map("different_existing_value_count")
+  invalidPhoneCount           Int @default(0) @map("invalid_phone_count")
+  ambiguousPhoneCount         Int @default(0) @map("ambiguous_phone_count")
+  invalidEmailCount           Int @default(0) @map("invalid_email_count")
+  technicalErrors             Int @default(0) @map("technical_errors")
+  // SCB-BRF-146 STEG 14/15: defense-in-depth - antal poster i det RÅA SCB-
+  // svaret vars EGET "Säteskommun, kod"-fält INTE matchade den efterfrågade
+  // `municipalityCode`. Förväntas normalt vara 0 (SCB:s eget kommunfilter
+  // är redan verifierat korrekt, se DOKUMENTATION.md) - men fältet gör en
+  // eventuell framtida SCB-sidig avvikelse SYNLIG och AUDITERBAR istället
+  // för att tyst kunna smyga in en fel-kommun-post bland resultaten. Sådana
+  // poster exkluderas ALLTID helt från `items` - de tillhör inte denna
+  // körnings population.
+  foreignMunicipalityCount    Int @default(0) @map("foreign_municipality_count")
+
+  items ScbContactPreviewItem[]
+
+  // DEL 10: partiellt unikt index (se migrationen) garanterar på
+  // DATABASNIVÅ att en kommun aldrig har två samtidiga PENDING/RUNNING-
+  // körningar - inte bara en applikationsnivå-kontroll före create().
+  @@index([municipalityCode, status])
+  @@map("scb_contact_preview_run")
+}
+
+model ScbContactPreviewItem {
+  id    String               @id @default(cuid())
+  runId String               @map("run_id")
+  run   ScbContactPreviewRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  // Samma lösa koppling (plain string, INGEN FK) som
+  // `BrfPopulationRunSample.organisationNumber` redan etablerar - undviker
+  // att lägga en ny back-relation på den redan stora `Brf`-modellen för
+  // en preview-rad som normalt raderas/blir historik.
+  organisationNumber String  @map("organisation_number")
+  scbName            String  @map("scb_name")
+  brfId              String? @map("brf_id")
+  brfName            String? @map("brf_name")
+  // SCB-BRF-146 STEG 17/18: exakt organisationsnummer-identitet (aldrig
+  // namn) avgör om `brfId`/`brfName` fylls i alls. Detta fält uttrycker
+  // DÄRUTÖVER hur den matchningen ska tolkas:
+  // "MATCHED" - entydig org.nr-match, ingen kommunkonflikt, importerbar.
+  // "NO_BRF" - inget organisationsnummer matchar en känd Brf.
+  // "MUNICIPALITY_CONFLICT" - org.nr matchar EXAKT en Brf, men dess
+  //   `Brf.municipality` stämmer inte med den valda kommunen - `brfId`/
+  //   `brfName` fylls ändå i (för mänsklig inspektion/länk) men posten är
+  //   ALDRIG importerbar (se `isSelectable()`/`importOne()`).
+  // "DUPLICATE_ORG_NUMBER" - fler än en Brf delar samma normaliserade
+  //   org.nr - `brfId` sätts ALDRIG (ingen automatisk gissning om vilken).
+  // Nullable eftersom historiska rader (skapade före SCB-BRF-146) saknar
+  // fältet - backfillat en gång i migrationen (brfId null→"NO_BRF",
+  // brfId satt→"MATCHED", den enda tolkning som var möjlig innan denna
+  // sprint fanns). Alla NYA rader sätter fältet explicit, aldrig null.
+  matchStatus        String? @map("match_status")
+
+  phoneOriginal String? @map("phone_original")
+  // "NEW" | "EXISTING" | "DIFFERENT_EXISTING_VALUE" | "EMPTY" | "INVALID"
+  // (samma strängar som ScbContactFieldStatus, BRF-023D).
+  phoneStatus   String  @map("phone_status")
+  // "VALID" | "INVALID" | "AMBIGUOUS" | null.
+  phoneValidity String? @map("phone_validity")
+
+  emailOriginal String? @map("email_original")
+  emailStatus   String  @map("email_status")
+  // "VALID" | "INVALID" | null.
+  emailValidity String? @map("email_validity")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([runId])
+  @@index([brfId])
+  @@map("scb_contact_preview_item")
 }
 
 // BRF-019I DEL 5/6: ersätter den hårdkodade
@@ -1600,22 +2721,49 @@ model BrfPopulationDiscoveryRun {
 // mänskligt läsbara formen (kan skilja sig i casing/mellanslag från
 // normalizedScopeValue).
 model DiscoveryScopeAuthorization {
-  id                   String              @id @default(cuid())
+  id                   String                 @id @default(cuid())
   provider             BrfPopulationSource
-  scopeValue           String              @map("scope_value")
-  normalizedScopeValue String              @map("normalized_scope_value")
+  scopeValue           String                 @map("scope_value")
+  normalizedScopeValue String                 @map("normalized_scope_value")
   // BRF-019I DEL 4: klassificering, ENDAST satt via scope-classification.ts
   // (verifierade kommuner/orter) - UNKNOWN är det ärliga defaultet, ALDRIG
   // en gissning.
-  scopeType         BrfPopulationScopeType @default(UNKNOWN) @map("scope_type")
-  municipalityCode  String?                @map("municipality_code")
-  municipalityName  String?                @map("municipality_name")
-  productionEnabled Boolean                @default(false) @map("production_enabled")
-  createdAt         DateTime               @default(now()) @map("created_at")
-  updatedAt         DateTime               @updatedAt @map("updated_at")
+  scopeType            BrfPopulationScopeType @default(UNKNOWN) @map("scope_type")
+  municipalityCode     String?                @map("municipality_code")
+  municipalityName     String?                @map("municipality_name")
+  productionEnabled    Boolean                @default(false) @map("production_enabled")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
 
   @@unique([provider, normalizedScopeValue])
   @@map("discovery_scope_authorization")
+}
+
+// BRF-023C2 DEL 7: minsta additiva modell för EN verifierad
+// populationsavvikelse-kontroll (PORTAL_ONLY/CANDIDATE_ONLY, se
+// population-discrepancy.ts) - motiverad eftersom varken Source/
+// SourceReference (ingen naturlig "senaste kontroll för org.nr X i
+// kommun Y"-fråga utan en egen tabell) eller BrfPopulationDiscoveryRun/
+// BrfPopulationRunSample (bulkorienterade, inte enskilda targeted
+// uppslagningar) semantiskt räckte. Append-only (samma princip som
+// övrig evidens, CLAUDE.md §11) - en omkontroll skapar en NY rad,
+// skriver aldrig över en gammal; senaste raden per (organisationNumber,
+// municipalityCode) är den som visas. Rör ALDRIG Brf/BrfCandidate.
+model ScbPopulationDiscrepancyCheck {
+  id                 String   @id @default(cuid())
+  organisationNumber String   @map("organisation_number")
+  municipalityCode   String   @map("municipality_code")
+  reasonCode         String   @map("reason_code")
+  reason             String
+  detail             String
+  // Provenance (DEL 7: "måste innehålla provenance + fetchedAt") - pekar
+  // på en Source(type=EXTERNAL_API)/SourceReference, samma modell som
+  // resten av systemet (createScbBusinessRegistrySource).
+  sourceReferenceId  String?  @map("source_reference_id")
+  checkedAt          DateTime @default(now()) @map("checked_at")
+
+  @@index([organisationNumber, municipalityCode, checkedAt])
+  @@map("scb_population_discrepancy_check")
 }
 
 // BRF-019I2 DEL 2: officiellt svenskt kommunregister - ersätter
@@ -1687,6 +2835,21 @@ model BrfCandidate {
   // MÄNSKLIG status (candidateStatus) rörs ALDRIG av detta (§20).
   lastObservedAt DateTime @default(now()) @map("last_observed_at")
 
+  // BRF-052 DEL 3: minsta nödvändiga tillägg för multi-källe-proveniens -
+  // ÖVERVÄGDA ALTERNATIV (se sprintrapporten): (a) en ny SourceRole-modell -
+  // uttryckligen UTESLUTEN av sprintuppdraget, (b) en ny many-to-many-
+  // observationstabell - större än nödvändigt för en binär "sågs även av
+  // källa X"-fråga, (c) återanvänd BrfCandidateEvidence/IdentityEvidenceType -
+  // AVVISAT: den enumen beskriver IDENTITETSbevis (namn-/org.nr-matchning),
+  // inte "vilken populationskälla observerade detta" - att blanda in
+  // källobservation där hade urvattnat en redan tydlig modell. Två nullable
+  // tidsstämplar räcker: `discoveredInRun.source` säger vilken körning som
+  // SKAPADE raden, dessa två säger om VARJE enskild källa också sett den
+  // (null = inte sedd av den källan) - SCB_ONLY/SCB_AND_SVENSKBRF/
+  // SVENSKBRF_ONLY härleds direkt ur kombinationen, se combined-discovery.service.ts.
+  scbObservedAt       DateTime? @map("scb_observed_at")
+  svenskBrfObservedAt DateTime? @map("svenskbrf_observed_at")
+
   discoveredInRunId String?                    @map("discovered_in_run_id")
   discoveredInRun   BrfPopulationDiscoveryRun? @relation(fields: [discoveredInRunId], references: [id], onDelete: SetNull)
 
@@ -1709,6 +2872,28 @@ model BrfCandidate {
   // Org.nr Bolagsverkets SVAR faktiskt gällde (kan avvika vid
   // IDENTITY_CONFLICT) - se BolagsverketOrganisation.rawOrganisationNumber.
   bolagsverketRawOrganisationNumber String?                          @map("bolagsverket_raw_organisation_number")
+  // BRF-055B DEL 7: Bolagsverkets REGISTRERADE korrespondensadress, sparad
+  // additivt vid samma verifieringstillfälle som fälten ovan. Detta är INTE
+  // nödvändigtvis föreningens fysiska fastighetsadress (kan vara en
+  // förvaltares egen adress - se CLAUDE.md/BRF-055B) och duplicerar INTE
+  // BolagsverketOrganisation (som är en separat, fullständig entitet för en
+  // redan befintlig Brf) - detta är bara en tunn, denormaliserad
+  // ögonblicksbild för att en framtida geografisk kontroll (jämför mot ett
+  // annat kommun-scopeat SCB-uppslag, se BRF-055B DEL 3-4) ska slippa göra
+  // om samma Bolagsverket-anrop.
+  bolagsverketStreet                String?                          @map("bolagsverket_street")
+  bolagsverketPostalCode            String?                          @map("bolagsverket_postal_code")
+  bolagsverketPostalCity            String?                          @map("bolagsverket_postal_city")
+  bolagsverketCareOf                String?                          @map("bolagsverket_care_of")
+  // BRF-056 DEL 1: strukturerat, mänskligt/verifierat geografiskt beslut för
+  // SvenskBRF-only-kandidater (se GeographicVerificationStatus ovan). `null`
+  // = aldrig geografiskt granskad. `geographicVerifiedAt`/`-Note` är
+  // proveniens för BESLUTET (inte en ny SourceReference-relation - den
+  // underliggande evidensen är ofta flera signaler kombinerade, se
+  // BRF-055B DEL 3-4, och en kort text räcker för spårbarhet i denna skala).
+  geographicVerificationStatus      GeographicVerificationStatus?    @map("geographic_verification_status")
+  geographicVerifiedAt              DateTime?                        @map("geographic_verified_at")
+  geographicVerificationNote        String?                          @map("geographic_verification_note")
   // §6: sekundär, ALDRIG identitetsavgörande namnkontroll - flaggar för
   // manuell granskning, ändrar aldrig candidateStatus automatiskt till något
   // avvisande.
@@ -1721,6 +2906,21 @@ model BrfCandidate {
   reviewedById    String?   @map("reviewed_by_id")
   reviewedBy      User?     @relation(fields: [reviewedById], references: [id])
   rejectionReason String?   @map("rejection_reason")
+
+  // BRF-081 DEL 14: ett SEPARAT granskningslager för PROMOTION (Candidate ->
+  // Brf) - medvetet SKILT från reviewedAt/reviewedById/rejectionReason ovan
+  // (discovery-granskning: "är detta en riktig, seriös kandidat att ha kvar
+  // i systemet", BRF-019B). En discovery-APPROVED kandidat (candidateStatus)
+  // är INTE automatiskt godkänd för promotion - de två besluten får ALDRIG
+  // sammanblandas i kod eller UI. `promotionReviewDecision` är ENDAST ett
+  // framtida promotion-godkännande (APPROVE_FOR_PROMOTION skapar INGEN Brf
+  // här, se promote()) - motsvarande princip som BoardMember.appliedAt
+  // (BRF-049) och ExternalSourceCandidate.appliedAt (BRF-069).
+  promotionReviewDecision PromotionReviewDecision? @map("promotion_review_decision")
+  promotionReviewedAt     DateTime?                @map("promotion_reviewed_at")
+  promotionReviewedById   String?                  @map("promotion_reviewed_by_id")
+  promotionReviewedBy     User?                    @relation("BrfCandidatePromotionReviewedBy", fields: [promotionReviewedById], references: [id])
+  promotionReviewReason   String?                  @map("promotion_review_reason")
 
   // Sätts vid DUPLICATE (pekar på den befintliga Brf en granskare bedömde
   // att detta faktiskt ÄR) eller vid ett framtida IMPORTED (pekar på den
@@ -1739,6 +2939,54 @@ model BrfCandidate {
   @@index([discoveredInRunId])
   @@index([verificationOutcome])
   @@map("brf_candidate")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-054: jobbstatus/progress för bulk-godkännande av "uppenbart säkra"
+// BrfCandidate (se bulk-approval-eligibility.ts). Samma minimala run-mönster
+// som BRF-053:s DocumentImportBatchRun - MEDVETET ingen items-tabell (samma
+// motiv: BrfCandidate.candidateStatus äger redan per-kandidat-utfallet efter
+// att approve()/promote() körts). `results` lagrar en liten, run-scopad
+// utfallslogg (candidateId/outcome/reason/brfId) EFTERSOM promote()s
+// distinktion CREATED vs ALREADY_EXISTS_LINKED annars inte går att
+// rekonstruera i efterhand enbart från candidateStatus - detta är INTE ett
+// nytt permanent felsystem på BrfCandidate, bara en tillfällig, run-scopad
+// logg (jämför BulkDiscoveryRunItem.errorReason, fast utan en egen tabell).
+// ---------------------------------------------------------------------------
+
+enum BrfBulkApprovalStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model BrfBulkApprovalRun {
+  id     String                @id @default(cuid())
+  status BrfBulkApprovalStatus @default(PENDING)
+
+  candidateIds Json @map("candidate_ids")
+
+  currentStep Int?    @map("current_step")
+  totalSteps  Int?    @map("total_steps")
+  stepName    String? @map("step_name")
+  stepHistory Json?   @map("step_history")
+
+  totalItems       Int     @default(0) @map("total_items")
+  processedItems   Int     @default(0) @map("processed_items")
+  failedItems      Int     @default(0) @map("failed_items")
+  currentItemLabel String? @map("current_item_label")
+
+  // {candidateId, outcome: 'APPROVED'|'ALREADY_EXISTS_LINKED'|'BLOCKED'|'FAILED', brfId?, reason?}[]
+  results Json? @map("results")
+
+  startedAt    DateTime  @default(now()) @map("started_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  completedAt  DateTime? @map("completed_at")
+  errorMessage String?   @map("error_message")
+
+  @@index([status])
+  @@map("brf_bulk_approval_run")
 }
 
 // Relationsbaserad evidence, samma mönster som ExternalSourceCandidateEvidence
@@ -1779,41 +3027,41 @@ enum OfficialStatisticMetric {
 }
 
 model OfficialStatisticSnapshot {
-  id            String                         @id @default(cuid())
+  id              String                         @id @default(cuid())
   /// T.ex. "SCB". Sträng, inte enum - modellen ska kunna återanvändas för
   /// framtida officiella källor utan schemaändring.
-  source        String
+  source          String
   /// T.ex. "TAB824" - SCB:s stabila tabellidentifierare, för spårbarhet.
-  sourceTable   String                         @map("source_table")
-  metric        OfficialStatisticMetric
-  geographyType OfficialStatisticGeographyType @default(MUNICIPALITY) @map("geography_type")
+  sourceTable     String                         @map("source_table")
+  metric          OfficialStatisticMetric
+  geographyType   OfficialStatisticGeographyType @default(MUNICIPALITY) @map("geography_type")
   /// T.ex. "1480" (SCB:s fyrsiffriga kommunkod).
-  geographyCode String                         @map("geography_code")
+  geographyCode   String                         @map("geography_code")
   /// T.ex. "Göteborg" - denormaliserat för enkel läsning, geographyCode är sanningskällan.
-  geographyName String                         @map("geography_name")
+  geographyName   String                         @map("geography_name")
   /// T.ex. "2025". Sträng (inte Int) - vissa SCB-tabeller använder
   /// icke-numeriska perioder (t.ex. "2019M07"), även om BRF-020C v1 bara
   /// använder årtal.
-  period        String
+  period          String
   /// Ytterligare underkategori UTÖVER metric+geografi+period, t.ex.
   /// byggnadsperioden "1961-1970" för DWELLINGS_BY_BUILDING_PERIOD. Tom
   /// sträng (INTE null, se filkommentaren ovan) när måttet inte har någon
   /// sådan underkategori.
-  breakdown     String                         @default("")
-  value         Decimal                        @db.Decimal(18, 4)
+  breakdown       String                         @default("")
+  value           Decimal                        @db.Decimal(18, 4)
   /// T.ex. "personer", "antal", "lägenheter".
-  unit          String
+  unit            String
   /// Fri, ej identitetsbärande metadata (t.ex. SCB:s Kon/Hustyp-koder,
   /// eller en metodnotering som BRF-020B:s fynd om kontrollerad
   /// slumpmässig osäkerhet i 2025 års befolkningsstatistik).
-  dimensions    Json?
+  dimensions      Json?
   /// Källans EGEN uppdateringstidsstämpel för tabellen (SCB:s `updated`-
   /// fält) vid hämtningstillfället - INTE samma sak som `fetchedAt`.
-  sourceUpdatedAt DateTime?                    @map("source_updated_at")
+  sourceUpdatedAt DateTime?                      @map("source_updated_at")
   /// När VI faktiskt hämtade denna specifika datapunkt.
-  fetchedAt     DateTime                       @map("fetched_at")
-  createdAt     DateTime                       @default(now()) @map("created_at")
-  updatedAt     DateTime                       @updatedAt @map("updated_at")
+  fetchedAt       DateTime                       @map("fetched_at")
+  createdAt       DateTime                       @default(now()) @map("created_at")
+  updatedAt       DateTime                       @updatedAt @map("updated_at")
 
   // Idempotent upsert-nyckel: en ny refresh av SAMMA datapunkt uppdaterar
   // (value/fetchedAt/sourceUpdatedAt/dimensions) istället för att skapa en
@@ -1823,4 +3071,1579 @@ model OfficialStatisticSnapshot {
   @@index([metric, geographyCode])
   @@index([geographyCode, period])
   @@map("official_statistic_snapshot")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-022A — Smart nästa åtgärd & arbetskö.
+//
+// EN kontrollerad kö av MANUELLT/BATCH-godkända arbetsposter - INGEN
+// exekveringsmotor (den byggs i en framtida, separat sprint, "022B").
+// actionType/status/prioritet speglar medvetet samma vokabulär som
+// BulkDiscoveryRun/BulkDiscoveryRunItem (BRF-017) - PENDING/RUNNING/
+// COMPLETED/FAILED/CANCELLED - men detta är INTE en batch-körning av en
+// enda operationstyp över många BRF:er; det är en generell kö av
+// HETEROGENA åtgärder (en per BRF+actionType), en i taget, godkända av en
+// människa. RUNNING/COMPLETED/FAILED förekommer därför inte i praktiken
+// förrän en Executor (022B) finns - modellen är byggd framtidssäkert nu
+// istället för att migreras om senare.
+//
+// `reason` (DEL 20) är en KORT, redan formulerad textsträng (samma som
+// completeness-stegets `detail` vid skapandetillfället) - INTE en
+// serialiserad completeness-snapshot. Detta ger tillräcklig proveniens
+// ("varför köades detta") utan att duplicera stora datamängder som ändå
+// blir inaktuella så fort BRF:ens data ändras (se DEL 22 - `isStale`
+// beräknas alltid på nytt vid läsning mot AKTUELL data, aldrig lagrad).
+// ---------------------------------------------------------------------------
+
+enum BrfWorkItemActionType {
+  FIND_WEBSITE
+  FIND_ANNUAL_REPORT
+  RUN_OCR
+  EXTRACT_BOARD
+  REVIEW_BOARD
+  FIND_CONTACTS
+  REVIEW_CONTACTS
+  COMPLETE_BROADBAND
+  MANUAL_REVIEW
+}
+
+enum BrfWorkItemStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum BrfWorkItemPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+// BRF-022B DEL 4: skiljer "arbetet utfördes verkligen" från "åtgärden
+// visade sig inte längre behövas vid revalidering" - EN COMPLETED-post kan
+// betyda endera. Medvetet INGET "ERROR"-värde - ett tekniskt fel uttrycks
+// av status=FAILED + errorMessage, inte av resultOutcome.
+enum BrfWorkItemResultOutcome {
+  SUCCESS
+  NO_LONGER_APPLICABLE
+}
+
+model BrfWorkItem {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  actionType BrfWorkItemActionType @map("action_type")
+  status     BrfWorkItemStatus     @default(PENDING)
+  priority   BrfWorkItemPriority   @default(NORMAL)
+
+  // DEL 20: kort, läsbar motivering satt VID SKAPANDET - se filkommentaren
+  // ovan för varför detta INTE är en full datadump.
+  reason String
+
+  // DEL 14: skiljer "användaren accepterade systemets rekommendation" från
+  // "användaren valde uttryckligen en annan åtgärd" - båda vägarna
+  // backend-validerade lika strikt (DEL 15), detta är bara proveniens.
+  isManualOverride Boolean @default(false) @map("is_manual_override")
+
+  createdById String? @map("created_by_id")
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+
+  createdAt    DateTime  @default(now()) @map("created_at")
+  startedAt    DateTime? @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+  errorMessage String?   @map("error_message")
+
+  // BRF-022B DEL 5: litet, strukturerat resultat - satt av WorkQueueExecutorService
+  // endast när status blir COMPLETED (eller, för resultData, uppdateras
+  // löpande UNDER RUNNING för genuin sid-för-sid OCR-progress, se
+  // ocr.service.ts). Lagrar ALDRIG stora payloads (PDF-text/OCR-text) - bara
+  // räknare/id:n/korta strängar, se work-queue-executor.service.ts.
+  resultOutcome BrfWorkItemResultOutcome? @map("result_outcome")
+  resultSummary String?                   @map("result_summary")
+  resultData    Json?                     @map("result_data")
+
+  // DEL 8: en aktiv (PENDING/RUNNING) post per (brfId, actionType) - se
+  // work-queue.service.ts. Ingen databas-CHECK-constraint för detta (går
+  // inte att uttrycka ett partiellt unique-villkor i Prisma-schemat utan
+  // handskriven SQL) - service-lagret äger regeln, samma pragmatiska linje
+  // som övriga "högst en av flera nullable"-regler i detta schema.
+  @@index([brfId])
+  @@index([brfId, actionType])
+  @@index([status])
+  @@index([actionType])
+  @@map("brf_work_item")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-024E0: administrativ säkerhets-/kostnadsmodell ovanpå SearchProvider
+// (BRF-024D/024E)
+// ---------------------------------------------------------------------------
+
+// BRF-024E0 DEL 10/11: EN rad per FAKTISK SearchProvider-körning (batch-
+// anropet från SearchDiscoveryService.previewSearchDiscovery), INTE en rad
+// per enskilt HTTP-anrop - "aggregation per operation/run framför en
+// databasrad per HTTP-request" (sprintuppdragets egen preferens, DEL 11)
+// eftersom det ger korrekt statistik (summan över samtliga anrop i
+// körningen) med väsentligt mindre datamängd - en batch kan omfatta upp
+// till 50 BRF:er × upp till 6 queries vardera (SEARCH_BUDGET), dvs. upp
+// till 300 potentiella HTTP-anrop som EN rad räcker för att redovisa.
+// Provider-agnostisk (DEL 16) - `provider` är en fri sträng (samma
+// SearchProvider.name som redan används i loggar/provenance, aldrig ett
+// enum) så en framtida ny provider redovisas utan schemaändring.
+// Skriver ALDRIG apiKey/hela svarspayloaden (DEL 10/24, säkerhetskrav).
+model SearchProviderUsage {
+  id String @id @default(cuid())
+
+  // T.ex. "brave" - SearchProvider.name. Aldrig "disabled" (DisabledSearchProvider gör inga riktiga anrop, se search-usage.service.ts).
+  provider String
+
+  // Antal FAKTISKA provider.search()-anrop som gjordes i denna körning
+  // (queriesExecuted.length summerat över samtliga BRF:er i batchen) -
+  // inte antalet PLANERADE/budgeterade anrop.
+  requestCount Int @map("request_count")
+  successCount Int @map("success_count")
+  failureCount Int @map("failure_count")
+
+  // DEL 15: kostnadskonfigurationens ögonblicksbild VID KÖRNINGSTILLFÄLLET
+  // (samma "spara den numeriska ögonblicksbild som faktiskt användes"-
+  // princip som PriceCalculationBasis, CLAUDE.md §15) - om
+  // SEARCH_COST_PER_1000_REQUESTS_SEK senare ändras ska en historisk
+  // körnings redovisade kostnad INTE tolkas om i efterhand.
+  costPer1000RequestsSekAtRunTime Float @map("cost_per_1000_requests_sek_at_run_time")
+  // DEL 12: "Beräknad API-kostnad" (requestCount × pris/request) - ALDRIG
+  // benämnd "Fakturerad kostnad" i UI (ingen leverantörsfaktura läses).
+  estimatedCostSek                Float @map("estimated_cost_sek")
+
+  // DEL 17: satt ENDAST om samtliga BRF:er i batchen delade EXAKT samma
+  // Brf.municipality - null vid en blandad/kommunlös körning (t.ex. en
+  // sökning över flera kommuner samtidigt) - en körning ska ALDRIG
+  // felaktigt tillskrivas en enskild kommun den inte entydigt gällde.
+  municipalityCode String? @map("municipality_code")
+  municipalityName String? @map("municipality_name")
+  // Antal distinkta BRF:er i denna körning (för kontext, inte kostnadsberäkning).
+  brfCount         Int     @map("brf_count")
+
+  // BRF-024E1 DEL 19: skiljer aggregerad usage på OFFICIAL_WEBSITE (Steg 2,
+  // pipeline.ts:s runWebsiteAndLocalCrawlStage) från ANNUAL_REPORT_EXTERNAL
+  // (Steg 4, runExternalDocumentSearchStage) - nullable och additiv:
+  // äldre BRF-024E0-rader (skapade av den fortsatt oförändrade
+  // /search-discovery/preview-vägen, som fortfarande söker BÅDA intents i
+  // en och samma batch) har intent=null - "blandad/ospecificerad", visas
+  // som en egen grupp i Inställningar snarare än att gissas in i endera
+  // hinken.
+  intent String? @map("intent")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([provider])
+  @@index([createdAt])
+  @@index([municipalityCode])
+  @@index([intent])
+  @@map("search_provider_usage")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-026A: administrerbar dokumentdiscovery-konfiguration. Singleton-rad
+// (tjänsten läser/skapar alltid FÖRSTA raden, se document-discovery-
+// settings.service.ts) - BRF-Portalen är ett internt enanvändarverktyg utan
+// per-användar-/per-org-koncept, så en enda delad konfigurationsrad är
+// medvetet enklare än en nyckel-värde-tabell. `priorityYears` är en ARRAY,
+// INTE fyra permanenta bool-fält (search2025/search2024/...) - sprintuppdraget
+// kräver uttryckligen att årsprioriteringen ska kunna flyttas fram framtida
+// år utan migration eller kodändring.
+// ---------------------------------------------------------------------------
+model DocumentDiscoverySettings {
+  id String @id @default(cuid())
+
+  annualReportEnabled     Boolean @default(true) @map("annual_report_enabled")
+  managementReportEnabled Boolean @default(true) @map("management_report_enabled")
+
+  // T.ex. [2025, 2024, 2023, 2022] - alltid i PRIORITETSORDNING (index 0 =
+  // viktigast). Ingen egen unik-constraint på DB-nivå (Postgres kan inte
+  // uttrycka "inga dupliceradeelement i en array") - se document-discovery-
+  // settings-validation.ts för den servervalidering sprintuppdraget kräver
+  // (DEL 5).
+  priorityYears Int[] @default([2025, 2024, 2023, 2022]) @map("priority_years")
+  // Måste finnas i priorityYears (validerat server-side) - det viktigaste
+  // året, t.ex. för UI-markering (DEL 16: "2025 ska visuellt framgå som
+  // högst prioriterat").
+  primaryYear   Int   @default(2025) @map("primary_year")
+
+  localCrawlEnabled        Boolean @default(true) @map("local_crawl_enabled")
+  externalSearchEnabled    Boolean @default(true) @map("external_search_enabled")
+  // Hårt kostnadstak PER BRF - klampas alltid av det redan befintliga
+  // SEARCH_BUDGET.MAX_QUERIES_PER_BRF (se search-budget.ts), oavsett vad en
+  // administratör anger.
+  queriesPerBrf            Int     @default(2) @map("queries_per_brf")
+  // DEL 10: early-stop sker PER DOKUMENTMÅL (documentType+år), inte per BRF -
+  // se document-discovery-target-selection.ts. Detta fält slår av/på
+  // FUNKTIONEN i sin helhet.
+  earlyStopEnabled         Boolean @default(true) @map("early_stop_enabled")
+  // DEL 12: om en verifierad dokumentresurs INTE kan tilldelas ett säkert
+  // årtal - får den ändå gå till mänsklig review (true), eller stannar den
+  // som en observation utan kandidat (false)?
+  allowUnknownYearToReview Boolean @default(true) @map("allow_unknown_year_to_review")
+
+  // BRF-026B: kompletterande källor utöver den egna webbplatsen/generisk
+  // sökning - riktade site:hsb.se/site:riksbyggen.se- respektive
+  // site:hemnet.se-sökningar (search-discovery-pipeline.service.ts,
+  // estimateSupplementarySourceCost/runSupplementarySourceSearch). Egna
+  // togglar eftersom dessa körs som ett EGET, separat budgeterat steg -
+  // inte en del av queriesPerBrf/priorityYears ovan (som styr Steg 4:s
+  // dokumenttyp/år-sökning).
+  hsbRiksbyggenEnabled Boolean @default(true) @map("hsb_riksbyggen_enabled")
+  // BRF-026B: default AV (till skillnad från hsbRiksbyggenEnabled) - Hemnets
+  // användarvillkor har tidigare uttryckligen flaggats i projektets egen
+  // datakällöversikt ("förbjuder uttryckligen automatiserad skrapning", se
+  // development-history.ts/DATA_SOURCES). En administratör måste medvetet
+  // slå på detta efter att ha läst varningen i UI:t (/settings) - se
+  // ARCHITECTURE.md för den fulla avvägningen (Brave-indexerad site:-sökning
+  // + robots.txt-gated enstaka sidhämtning för identitetskontroll, inte
+  // bulk-skrapning, men nära nog den tidigare flaggade gränsen för att
+  // kräva ett explicit, informerat aktivt val).
+  brokerSiteEnabled    Boolean @default(false) @map("broker_site_enabled")
+
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedById String?  @map("updated_by_id")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id])
+
+  @@map("document_discovery_settings")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-059: Enrichment Job Engine - asynkron, progress-spårad orkestrering av
+// den redan befintliga enrichment-kedjan (webbplats/dokument/text/fynd/
+// förvaltare) över FLERA BRF:er i en och samma körning. Samma etablerade
+// mönster som DocumentImportBatchRun (BRF-053)/BrfPopulationDiscoveryRun
+// (BRF-052)/BulkDiscoveryRun (BRF-017) - EN rad per körning, `onModuleInit()`-
+// orphan recovery, `cancelRequestedAt` kollas mellan items (aldrig mitt i
+// ett pågående item). MEDVETET STEG-MAJOR (inte BRF-major): körningen kör
+// ETT steg åt gången över HELA det frusna BRF-urvalet (precis som
+// BRF-058:s pilot faktiskt kördes, manuellt, steg för steg) - `currentStep`/
+// `stepName` beskriver VILKET av de sju stegen som pågår, `processedItems`/
+// `totalItems`/`currentItemLabel` beskriver framstegen INOM det steget.
+// `stepHistory` (Json-array) bevarar en sammanfattning per AVSLUTAT steg
+// (successCount/failedCount/skippedCount för just det steget) - de
+// "levande" success/failed/skipped-fälten på raden speglar ALLTID det
+// steg som just nu kör (eller senast kördes), inte en ackumulerad
+// hel-körnings-summa (en BRF kan lyckas i steg 2 men misslyckas i steg 4 -
+// att pressa ihop det till en enda global framgångssiffra hade dolt det).
+// ---------------------------------------------------------------------------
+
+enum BrfEnrichmentRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// DEL 3: sju steg, i den ordning en BRF utan någon känd data faktiskt
+// behöver dem. SVENSKBRF_DOCUMENT_DISCOVERY körs FÖRE
+// EXTERNAL_DOCUMENT_DISCOVERY (DEL 15: kostar ingen Brave-query) - se
+// enrichment-job.service.ts för den faktiska early-stop-logiken mellan dem.
+enum BrfEnrichmentStep {
+  LOCAL_DOCUMENT_DISCOVERY
+  WEBSITE_DISCOVERY
+  SVENSKBRF_DOCUMENT_DISCOVERY
+  EXTERNAL_DOCUMENT_DISCOVERY
+  DOCUMENT_IMPORT
+  TEXT_EXTRACTION
+  FINDING_EXTRACTION
+  MANAGING_AGENT_EXTRACTION
+}
+
+model BrfEnrichmentRun {
+  id     String                 @id @default(cuid())
+  status BrfEnrichmentRunStatus @default(PENDING)
+
+  // DEL 2: fryst ögonblicksbild av VILKA BrfId:n som begärdes vid
+  // starttillfället - samma princip som DocumentImportBatchRun.candidateIds/
+  // BulkDiscoveryRun (en run beskriver vad som FAKTISKT begärdes, inte ett
+  // levande urval som kan ändras under körningens gång).
+  brfIds         Json    @map("brf_ids")
+  // Kort, läsbar beskrivning av urvalet ("10 BRF - teknisk testbatch
+  // BRF-059 DEL 20"), ENDAST för visning - aldrig tolkad av kod.
+  selectionLabel String? @map("selection_label")
+
+  // BRF-064 DEL 9-11: valfri, förvald delmängd av `brfIds` som får använda
+  // BRED Brave-sökning (webbplats + externt dokument) denna körning - null
+  // betyder "ingen begränsning" (samtliga tidigare körningars beteende,
+  // oförändrat). En BRF UTANFÖR denna lista körs fortfarande genom
+  // LOCAL_DOCUMENT_DISCOVERY (SvenskBRF m.fl., kostar ingen Brave-query)
+  // som vanligt - endast de två Brave-anropande stegen
+  // (WEBSITE_DISCOVERY/EXTERNAL_DOCUMENT_DISCOVERY) hoppar över den. Fryst
+  // vid run-skapandet, precis som `brfIds` - ett kontrollerat experiment
+  // ska beskriva vad som FAKTISKT begärdes, inte ett urval som kan glida.
+  braveEligibleBrfIds Json? @map("brave_eligible_brf_ids")
+
+  currentStep Int?               @map("current_step")
+  totalSteps  Int?               @map("total_steps")
+  stepName    BrfEnrichmentStep? @map("step_name")
+  stepHistory Json?              @map("step_history")
+
+  // DEL 4: verkliga räknare för DET STEG SOM PÅGÅR - nollställs vid start av
+  // varje nytt steg (se filkommentaren ovan för varför).
+  totalItems       Int     @default(0) @map("total_items")
+  processedItems   Int     @default(0) @map("processed_items")
+  successCount     Int     @default(0) @map("success_count")
+  failedCount      Int     @default(0) @map("failed_count")
+  skippedCount     Int     @default(0) @map("skipped_count")
+  currentItemLabel String? @map("current_item_label")
+
+  // DEL 17: samma "spara ögonblicksbilden som faktiskt användes"-princip
+  // som SearchProviderUsage/PriceCalculationBasis - estimatedCostSek
+  // beräknas EN gång vid start (preflight, DEL 18) och ändras aldrig i
+  // efterhand. actualCostSek är additiv, uppdateras löpande från de
+  // faktiska SearchProviderUsage-raderna denna körning skapar.
+  estimatedCostSek Float? @map("estimated_cost_sek")
+  actualCostSek    Float  @default(0) @map("actual_cost_sek")
+
+  createdAt         DateTime  @default(now()) @map("created_at")
+  startedAt         DateTime? @map("started_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+  // DEL 6/19: sätts av cancel()-anropet, kollas av bakgrundsloopen MELLAN
+  // items (aldrig mitt i ett pågående item) - samma mönster som
+  // BulkDiscoveryRun.cancelRequestedAt.
+  cancelRequestedAt DateTime? @map("cancel_requested_at")
+  errorMessage      String?   @map("error_message")
+
+  // BRF-065A: äkta äganderätts-/lease-modell, ersätter BRF-065:s första,
+  // otillräckliga försök (portscopning - se DOKUMENTATION.md för den fulla
+  // bakgrunden om varför portscopning fortfarande hade en lucka). En
+  // verklig incident visade att `onModuleInit()`s orphan recovery (nedan)
+  // körde ett GLOBALT `updateMany()` utan scoping - VILKEN SOM HELST
+  // processomstart markerade ALLA PENDING/RUNNING-rader i hela databasen
+  // som FAILED, även rader som ägdes av en annan, fortfarande levande
+  // processinstans.
+  //
+  // `ownerInstanceId` är ett `crypto.randomUUID()` genererat EN gång per
+  // processuppstart (inte återanvänt vid omstart - en ny boot är alltid ett
+  // NYTT UUID). Detta är ENDAST ett diagnostik-/spårbarhetsfält (visar
+  // VILKEN instans som senast ägde raden) - det används INTE för att
+  // avgöra vad som ska reapas, eftersom en nyligen omstartad instans per
+  // definition har ett ANNAT UUID än sin egen tidigare (kraschade) boot och
+  // därför aldrig kan matcha sig själv på detta sätt.
+  // `ownerPid`/`ownerPort` är likaså RENA diagnostikfält (loggas för
+  // felsökning) - process.pid återanvänds av OS:et och är därför INTE en
+  // säker äganderättsnyckel, och port var BRF-065:s (otillräckliga)
+  // förstaförsök.
+  //
+  // Den FAKTISKA reap-mekanismen är `heartbeatAt` (se onModuleInit() för
+  // exakt tröskel/motivering): en RUNNING/PENDING-rad reapas ENDAST om dess
+  // heartbeat är äldre än en säker, dokumenterad tröskel - inte baserat på
+  // vilken instans som skapade den. Detta fungerar korrekt oavsett hur
+  // många processinstanser som körs parallellt mot samma databas: en
+  // fortsatt levande instans uppdaterar sin egen rads heartbeat löpande
+  // (piggybackar på de redan befintliga progress-uppdateringarna per item)
+  // och blir därför ALDRIG stale, medan en verkligt kraschad instans slutar
+  // uppdatera heartbeaten och blir korrekt reap-bar efter tröskeln - oavsett
+  // OM det är samma instans som startar om, en annan instans, eller ingen
+  // alls.
+  ownerInstanceId String?   @map("owner_instance_id")
+  ownerPid        Int?      @map("owner_pid")
+  ownerPort       Int?      @map("owner_port")
+  heartbeatAt     DateTime? @map("heartbeat_at")
+
+  @@index([status])
+  @@map("brf_enrichment_run")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-060: kostnads-idempotens för externa (Brave) sökningar. Rotorsak (se
+// DOKUMENTATION.md/ARCHITECTURE.md för den fulla analysen): `SearchDiscoveryPipelineService`
+// anropade tidigare alltid `SearchProvider.search()` direkt - ingen persisterad
+// koppling mellan "denna exakta sökning (provider+BRF+avsikt+fråga) kördes
+// redan nyss" och nästa anrop, så en omkörning av samma enrichment-urval
+// (t.ex. efter en avbruten körning, eller en avsiktlig ny körning kort
+// därefter) spenderade Brave-budget på nytt även när INGET nytt kunde
+// hittas. `SearchExecutionCache` är EN rad per unik (provider, BRF, avsikt,
+// fråga)-kombination ("fingerprint") - ALDRIG en evig cache (DEL 3:
+// FRESHNESS_MS nedan), och ALDRIG en generell nyckel-värde-cache för annat
+// än just detta specifika, redan identifierade problem.
+// ---------------------------------------------------------------------------
+
+enum SearchExecutionStatus {
+  RUNNING
+  SUCCESS
+  NO_RESULT
+  FAILED
+}
+
+model SearchExecutionCache {
+  id String @id @default(cuid())
+
+  // DEL 2: `${provider}:${brfId}:${intent}:${query}` - se
+  // search-execution-cache.service.ts för den exakta konstruktionen.
+  // Frågesträngen bygger redan deterministiskt in BRF-namn/org.nr/dokumenttyp/
+  // årtal (search-query-builder.ts) - att även inkludera dem separat här
+  // vore redundant, inte en starkare nyckel.
+  fingerprint String @unique
+
+  provider String
+  brfId    String @map("brf_id")
+  intent   String
+
+  status SearchExecutionStatus
+
+  // DEL 5: FAKTISKT antal externa HTTP-anrop denna specifika sökning kostade
+  // NÄR den senast verkligen kördes (0 vid ett rent cache-hit/reuse).
+  requestsUsed Int @default(0) @map("requests_used")
+
+  // DEL 2: den FULLA SearchResponse (results/provider/searchedAt) från senaste
+  // lyckade körning - så ett reuse kan returnera EXAKT samma objektform
+  // nedströms logik redan förväntar sig, utan att ringa proceduren igen.
+  resultData Json? @map("result_data")
+
+  errorMessage String? @map("error_message")
+
+  // DEL 4: satt/uppdaterad varje gång en claim tas (ny ELLER återtagen efter
+  // stale/FAILED) - grunden för både "är denna claim övergiven?" (DEL 4) och
+  // "är detta resultat fortfarande färskt?" (DEL 3, tillsammans med status).
+  claimedAt   DateTime  @map("claimed_at")
+  completedAt DateTime? @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([brfId])
+  @@index([status])
+  @@map("search_execution_cache")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-100: Deep Check — fullständig kontroll av EN enskild BRF.
+// ---------------------------------------------------------------------------
+
+enum BrfDeepCheckRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+// De tolv stegen i den ordning en enskild förening faktiskt behöver dem:
+// identiteten först (inget externt steg får köras utan den), officiella
+// register därefter, redan känt material före ny sökning, och jämförelsen
+// sist när allt underlag finns.
+enum BrfDeepCheckStep {
+  IDENTITY
+  BOLAGSVERKET
+  SCB
+  EXISTING_SOURCES
+  WEBSITE
+  MANAGER
+  BROKER
+  ANNUAL_REPORTS
+  BOARD
+  CONTACT
+  TELECOM
+  COMPARISON
+}
+
+/**
+ * BRF-100. Egen run-modell, INTE en återanvändning av `BrfEnrichmentRun`.
+ * Motivering (DEL 7, MODEL_PARTIAL): `BrfEnrichmentRun` är STEG-MAJOR över
+ * MÅNGA BRF (kör ett steg för hela urvalet, sedan nästa steg), medan Deep Check
+ * är BRF-MAJOR över ETT objekt (kör samtliga steg för en förening). Utöver den
+ * semantiska skillnaden finns ett konkret driftshinder: `EnrichmentJobService`
+ * kör i `onModuleInit()` en GLOBAL `updateMany()` över alla PENDING/RUNNING-rader
+ * i sin egen tabell för orphan recovery. Delade de två tabellen skulle de två
+ * tjänsterna reapa varandras körningar vid varje processomstart.
+ * Modellen bär dessutom två saker enrichment-modellen helt saknar: en
+ * strukturerad förändringssammanfattning (grunden för "Vad är nytt?") och en
+ * separat räknare för externa anrop (enrichment mäter kostnad, inte antal).
+ */
+model BrfDeepCheckRun {
+  id     String                @id @default(cuid())
+  status BrfDeepCheckRunStatus @default(PENDING)
+
+  // Exakt EN av dessa två beskriver vad kontrollen gäller. `brfId` sätts när
+  // föreningen finns i registret; `inputOrganisationNumber` sätts när ett
+  // giltigt org.nr kontrollerades utan att finnas i portalen (DEL 5) - i det
+  // fallet skapas ALDRIG en Brf-rad automatiskt.
+  brfId String? @map("brf_id")
+  brf   Brf?    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  inputOrganisationNumber String? @map("input_organisation_number")
+  /**
+   * Den råa söksträngen användaren skrev, ENDAST för visning/spårbarhet.
+   */
+  inputRaw                String? @map("input_raw")
+
+  currentStep Int?              @map("current_step")
+  totalSteps  Int?              @map("total_steps")
+  stepName    BrfDeepCheckStep? @map("step_name")
+  /**
+   * En post per genomfört steg: utfall, tider, antal anrop, fel och varningar.
+   */
+  stepHistory Json?             @map("step_history")
+
+  externalRequestCount Int   @default(0) @map("external_request_count")
+  /**
+   * Förbrukade anrop per kategori (DEL 39) - grunden för request-taken.
+   */
+  requestsByCategory   Json? @map("requests_by_category")
+
+  errors   Json? @map("errors")
+  warnings Json? @map("warnings")
+  /**
+   * Förändringssammanfattningen som driver "Vad är nytt?" (DEL 34).
+   */
+  summary  Json? @map("summary")
+
+  // BRF-101: strukturerad händelselogg för "Aktivitet i realtid". Medvetet
+  // STRUKTURERAD (type/step/source/status/message/timestamp/metadata) och inte
+  // fri text - UI-texten härleds i frontend, så samma händelse kan visas olika
+  // utan att backend ändras. Additiv: `stepHistory` (BRF-100) är oförändrad och
+  // beskriver fortfarande stegens SLUTSTATUS, medan `events` beskriver
+  // FÖRLOPPET inuti och mellan stegen.
+  events Json? @map("events")
+  /**
+   * Fullständigt resultat per sektion, läsbart i resultatvyn (DEL 35).
+   */
+  result Json? @map("result")
+
+  createdAt         DateTime  @default(now()) @map("created_at")
+  startedAt         DateTime? @map("started_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+  cancelRequestedAt DateTime? @map("cancel_requested_at")
+  errorMessage      String?   @map("error_message")
+
+  // Samma heartbeat-baserade orphan recovery som BRF-065A etablerade för
+  // enrichment: en RUNNING-rad reapas endast när dess heartbeat är gammal,
+  // aldrig utifrån vilken instans som skapade den.
+  heartbeatAt     DateTime? @map("heartbeat_at")
+  ownerInstanceId String?   @map("owner_instance_id")
+
+  @@index([brfId])
+  @@index([status])
+  @@index([completedAt])
+  @@map("brf_deep_check_run")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-102 — kommunbaserad mäklardiscovery.
+// ---------------------------------------------------------------------------
+
+enum BrokerInventoryStatus {
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+/**
+ * BRF-102 DEL 32/33/35: cache av EN mäklares annonsindex för EN kommun.
+ * Varför en egen tabell trots att befintliga modeller ska föredras: raden
+ * beskriver en KOMMUN, inte en förening. `SearchExecutionCache` kräver ett
+ * `brfId` (fingerprint `provider:brfId:intent:query`) och kan därför inte
+ * uttrycka ett kommunindex alls; `ExternalSourceCandidate` är likaså
+ * brfId-scopad. Kommunindexet måste dessutom överleva en backend-omstart och
+ * delas mellan flera Deep Checks (DEL 33) - en process-lokal cache duger
+ * alltså inte. Detta är discovery-CACHE, aldrig produktdata: ingenting här
+ * beskriver en förenings verkliga egenskaper.
+ * Fynden i sig sparas ALDRIG här - de landar som ExternalSourceCandidate
+ * (BROKER_SITE) på respektive förening, precis som tidigare.
+ */
+model BrokerMunicipalityInventory {
+  id String @id @default(cuid())
+
+  /**
+   * T.ex. "BJURFORS". Gör tabellen återanvändbar för fler mäklare.
+   */
+  broker           String
+  municipalityCode String @map("municipality_code")
+  municipalityName String @map("municipality_name")
+
+  status BrokerInventoryStatus
+
+  /**
+   * DEL 35: vilka URL:er som FAKTISKT kontrollerades - provenance, inte bara resultat.
+   */
+  checkedUrls Json @map("checked_urls")
+
+  /**
+   * Annonsindexet: url, områdesslug, adressslug och sitemapens lastmod per
+   * annons. Innehåller ingen tolkad information om någon förening - bara vad
+   * mäklaren publicerade och när vi såg det.
+   */
+  listings     Json
+  listingCount Int  @map("listing_count")
+
+  /**
+   * Antal externa anrop indexeringen kostade när den senast verkligen kördes.
+   */
+  requestsUsed Int @map("requests_used")
+
+  /**
+   * När indexet hämtades. Grunden för färskhetsbedömningen (DEL 34).
+   */
+  retrievedAt DateTime @map("retrieved_at")
+
+  errorMessage String? @map("error_message")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([broker, municipalityCode])
+  @@index([retrievedAt])
+  @@map("broker_municipality_inventory")
+}
+
+/**
+ * BRF-102 (tillägg): administratörens VAL för en mäklarkälla.
+ * Katalogen över vilka källor som finns och vad de kan ligger i KOD
+ * (broker-source-registry.ts) - implementationsstatus är en egenskap hos
+ * koden, inte något en databasrad ska kunna påstå. Denna tabell lagrar bara
+ * vad administratören valt, och tjänsten släpper aldrig igenom ett val som
+ * registret säger är omöjligt.
+ * En källa utan rad här använder registrets standardvärden.
+ */
+model BrokerSourceSetting {
+  id String @id @default(cuid())
+
+  /**
+   * Matchar BrokerSourceDefinition.id, t.ex. "BJURFORS".
+   */
+  sourceId String @unique @map("source_id")
+
+  enabled  Boolean @default(false)
+  /**
+   * Lägre tal körs först.
+   */
+  priority Int     @default(100)
+
+  municipalityDiscoveryEnabled Boolean @default(false) @map("municipality_discovery_enabled")
+  identityCheckEnabled         Boolean @default(false) @map("identity_check_enabled")
+  telecomEnabled               Boolean @default(false) @map("telecom_enabled")
+  documentDiscoveryEnabled     Boolean @default(false) @map("document_discovery_enabled")
+
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedById String?  @map("updated_by_id")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id])
+
+  @@map("broker_source_setting")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-117D — permanent persistens av en BRF:s fysiska identitet (adress +
+// fastighet(er) + byggnad(er)), byggd ovanpå BRF-117A/B/C:s read-only
+// resolver-kedja (backend/src/physical-address/). Innan denna sprint
+// beräknades PhysicalIdentity på nytt vid VARJE sidladdning - se
+// CLAUDE.md/BRF-117C ("REDO FÖR BRF-117D") och DOKUMENTATION.md.
+// ---------------------------------------------------------------------------
+
+enum PhysicalIdentityStatus {
+  VERIFIED
+  CANDIDATE
+  CONFLICT
+  UNRESOLVED
+}
+
+/// En BRF har högst EN BrfPhysicalAddress-rad - dagens resolver-kedja löser
+/// alltid EN känd adress mot Lantmäteriet (se physical-address-resolver.ts).
+/// En adress kan ha 1..N BrfProperty (multi-fastighet stöds strukturellt,
+/// se CLAUDE.md/BRF-117B DEL 7-8, ännu inte observerat i verklig data), och
+/// en fastighet kan ha 1..N BrfBuilding (bevisat, t.ex. Masthugget 5 st).
+///
+/// PERMANENT DEGRADERINGSREGEL (CLAUDE.md/BRF-117D): en redan lagrad
+/// VERIFIED-rad FÅR ALDRIG automatiskt skrivas över eller degraderas av en
+/// senare CANDIDATE, UNRESOLVED, timeout eller ett annat fel. Endast en NY,
+/// lyckad VERIFIED-omkontroll uppdaterar `lastVerifiedAt`/geometrin; en
+/// AVVIKANDE VERIFIED-identitet (annan adress) flaggas i stället som
+/// CONFLICT - den skriver aldrig tyst över. Denna regel lever CENTRALT i
+/// `PhysicalIdentityPersistenceService`, aldrig duplicerad i en controller.
+/// Se `lastCheckOutcome`/`lastCheckError` för det senaste FÖRSÖKETS utfall,
+/// som medvetet kan skilja sig från den operativa `status`.
+model BrfPhysicalAddress {
+  id    String @id @default(cuid())
+  brfId String @unique @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  /// Den operativa, godkända statusen - skyddad av degraderingsregeln ovan.
+  status PhysicalIdentityStatus @map("status")
+
+  /// BRF-120B ÖVERGÅNGSFÄLT (TILLFÄLLIGT KVAR): dessa fem fält är ERSATTA av
+  /// `BrfPropertyAddress` (1..N per fastighet) men behålls i SCHEMAT under
+  /// migrationsfönstret så att en tvåstegsmigrering (1. backfill till den
+  /// nya tabellen, 2. DROP COLUMN i en SEPARAT, senare migration efter
+  /// verifierad backfill) aldrig riskerar att tappa data om steg 1 och 2
+  /// råkar köras isär. Läses/skrivs INTE längre av
+  /// `physical-identity-persistence.service.ts` efter denna sprint - se
+  /// migrationen `..._brf_120b_drop_legacy_address_columns` för borttagningen.
+  street               String?
+  postalCode           String? @map("postal_code")
+  city                 String?
+  latitude             Float?
+  longitude            Float?
+  lantmaterietObjectId String? @map("lantmateriet_object_id")
+
+  addressSource  String  @map("address_source")
+  propertySource String? @map("property_source")
+  buildingSource String? @map("building_source")
+
+  notes String[] @default([])
+
+  /// Skrivs EN gång, vid den FÖRSTA lyckade VERIFIED-verifieringen. Skrivs
+  /// aldrig över igen (jfr BolagsverketOrganisation.fetchedAt-mönstret för
+  /// "senast" kontra ett "först"-fält som aldrig ändras).
+  firstVerifiedAt DateTime? @map("first_verified_at")
+  /// Uppdateras vid VARJE lyckad, NY VERIFIED-omkontroll (samma primäradress).
+  lastVerifiedAt  DateTime? @map("last_verified_at")
+
+  /// Bokföring av det SENASTE kontrollförsöket - oavsett om det ledde till
+  /// en skrivning av `status` eller avvisades av degraderingsskyddet.
+  lastCheckedAt    DateTime               @default(now()) @map("last_checked_at")
+  lastCheckOutcome PhysicalIdentityStatus @map("last_check_outcome")
+  lastCheckError   String?                @map("last_check_error")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  properties BrfProperty[]
+
+  @@map("brf_physical_address")
+}
+
+model BrfProperty {
+  id                String             @id @default(cuid())
+  physicalAddressId String             @map("physical_address_id")
+  physicalAddress   BrfPhysicalAddress @relation(fields: [physicalAddressId], references: [id], onDelete: Cascade)
+
+  lantmaterietObjectId String  @map("lantmateriet_object_id")
+  /// Fastighetsbeteckning, t.ex. "Mölndal Dalén 26".
+  designation          String?
+  municipality         String?
+  /// GeoJSON Polygon/MultiPolygon, redan i WGS84 (EPSG:4326) - se
+  /// backend/src/lantmateriet/geo/crs-transform.ts.
+  geometry             Json?
+  arealSqm             Float?  @map("areal_sqm")
+  /// BRF-130 — beräknad centroid av `geometry` (samma `wgsGeometryCentroid()`
+  /// som redan används för `BrfBuilding.centroidLat/Lng`), skriven en gång vid
+  /// persistering. ENDAST en fallback-koordinatkälla (prioritet 3, se
+  /// map-view.ts) när varken en primär byggnad eller en adress har koordinat -
+  /// aldrig den primära källan.
+  centroidLat          Float?  @map("centroid_lat")
+  centroidLng          Float?  @map("centroid_lng")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  buildings BrfBuilding[]
+  addresses BrfPropertyAddress[]
+
+  @@unique([physicalAddressId, lantmaterietObjectId])
+  @@map("brf_property")
+}
+
+/// BRF-120B — en registerenhet (BrfProperty) kan ha 1..N belägenhetsadresser
+/// enligt Lantmäteriets EGET register (`Belägenhetsadress Direkt GET
+/// /registerenhet/{id}`, bevisat empiriskt mot Dalen nr 26: Växthusgatan
+/// 20A + 20B, samma fastighet, samma byggnad). Ingen adress konstrueras
+/// eller gissas - varje rad kommer verbatim från Lantmäteriets svar.
+///
+/// Exakt EN rad per BrfProperty SKA ha `isPrimary=true` - en
+/// SERVICE-LAGER-invariant (CLAUDE.md §19-principen: börja med
+/// service-layer-validering, inte en för tidig DB-constraint), inte en
+/// databas-constraint. Se `physical-identity-persistence.service.ts` för
+/// den enda skrivvägen och dess primary-regel.
+model BrfPropertyAddress {
+  id         String      @id @default(cuid())
+  propertyId String      @map("property_id")
+  property   BrfProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  lantmaterietObjectId String  @map("lantmateriet_object_id")
+  street               String
+  postalCode           String? @map("postal_code")
+  city                 String?
+  latitude             Float?
+  longitude            Float?
+
+  /// Se modellkommentaren - exakt en per BrfProperty, satt av
+  /// persistenstjänstens primary-regel (STEG 7, BRF-120B).
+  isPrimary Boolean @default(false) @map("is_primary")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([propertyId, lantmaterietObjectId])
+  @@map("brf_property_address")
+}
+
+model BrfBuilding {
+  id         String      @id @default(cuid())
+  propertyId String      @map("property_id")
+  property   BrfProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  lantmaterietObjectId String   @map("lantmateriet_object_id")
+  centroidLat          Float?   @map("centroid_lat")
+  centroidLng          Float?   @map("centroid_lng")
+  geometry             Json?
+  /// BRF-130 — Lantmäteriets EGET `byggnadsattribut.huvudbyggnad`-fält
+  /// (Byggnad Direkt v3), aldrig en gissad/härledd tie-break. `null` betyder
+  /// "Lantmäteriet angav inget värde", INTE "inte huvudbyggnad" - en verklig
+  /// primary-building-regel (se `selectPrimaryBuilding()` i frontend
+  /// map-view.ts) kräver ETT distinkt `true`-värde bland en BRF:s byggnader;
+  /// noll eller flera sådana ger `primaryBuilding = null` (gissar aldrig).
+  isMainBuilding       Boolean? @map("is_main_building")
+  /// Lantmäteriets `byggnadsattribut.nybyggnadsar` - byggnadens byggår, när
+  /// Lantmäteriet angav det.
+  constructionYear     Int?     @map("construction_year")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([propertyId, lantmaterietObjectId])
+  @@map("brf_building")
+}
+
+/// BRF-125 — utfallet av ETT enskilt fastighetsbeteckning-uppslagsförsök.
+/// Endast EXACT_MATCH får någonsin leda till en population av fysisk
+/// identitet - övriga utfall är rena, informativa klassificeringar (se
+/// designation-recovery.ts).
+enum PropertyDesignationOutcome {
+  EXACT_MATCH
+  NO_MATCH
+  AMBIGUOUS
+  MUNICIPALITY_MISMATCH
+  PARSE_FAILED
+  SOURCE_INVALID
+  ALREADY_VERIFIED
+  CONFLICT
+  ERROR
+}
+
+/// BRF-125 — strukturerad, maskinläsbar provenance för HELA kedjan:
+/// årsredovisning → extraherad fastighetsbeteckning → parsning/normalisering
+/// → Fastighetsindelning Direkt-uppslag → registerenhet → (ev.) fysisk
+/// identitet. Löser det gap BRF-124 identifierade (fri notes-text som enda
+/// maskinläsbara provenance för denna kedja - se CLAUDE.md/BRF-124).
+///
+/// EN RAD PER UPPSLAGSFÖRSÖK (append-only, aldrig uppdaterad/raderad) - inte
+/// per BRF. En tidigare körnings NO_MATCH/AMBIGUOUS ska aldrig tyst försvinna
+/// bara för att en senare, ny körning (t.ex. efter en förbättrad parser)
+/// klassificerar samma kandidat annorlunda - historiken bevaras, exakt som
+/// för Evidence (CLAUDE.md §11) och Document/DocumentText.
+model PropertyDesignationLookup {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  /// Källdokumentet (normalt en årsredovisning) den extraherade
+  /// beteckningen kommer ifrån. `SetNull` (inte Cascade) - en raderad
+  /// källa ska aldrig radera bort provenance-historiken om vad som en gång
+  /// slogs upp och varför.
+  sourceDocumentId   String?   @map("source_document_id")
+  sourceDocument     Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  /// Den faktiska evidenstexten (t.ex. "Fastigheten är belägen på Flöjtgatan
+  /// 5-35 udda nummer") - läsbar, men INTE den enda maskinläsbara
+  /// provenance-informationen (se fälten nedan).
+  sourceEvidenceText String    @map("source_evidence_text")
+
+  /// Beteckningen exakt som extraherad, innan någon normalisering.
+  rawDesignation        String @map("raw_designation")
+  /// Efter trim/whitespace-/case-normalisering och borttagning av
+  /// dokumenterade prefix ("fastigheten"/"fastigheterna") - se
+  /// property-designation.ts.
+  normalizedDesignation String @map("normalized_designation")
+
+  /// Kommunen som FAKTISKT användes i Lantmäteriet-uppslaget (från BRF:ens
+  /// verifierade `municipality`, inte gissad ur beteckningstexten).
+  lookupMunicipality String? @map("lookup_municipality")
+  trakt              String?
+  block              String?
+  enhet              Int?
+
+  /// Fastighetsindelning-featurets egen objektidentitet respektive den
+  /// verkliga registerenhetsreferensen (BRF-117D: två SKILDA identifierare -
+  /// se CLAUDE.md). Båda `null` om uppslaget inte gav EXACT_MATCH.
+  lantmaterietObjectId   String? @map("lantmateriet_object_id")
+  registerenhetsreferens String? @map("registerenhetsreferens")
+
+  outcome PropertyDesignationOutcome
+  /// Parser-/klassificeringsversion (t.ex. "BRF-125-v1") - så en framtida,
+  /// ändrad regel går att skilja från en äldre körnings resultat utan att
+  /// gissa vilken kod som producerade en given rad.
+  method  String
+
+  lookedUpAt DateTime @default(now()) @map("looked_up_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // BRF-129: mänskliga granskningsbeslut som utgick från just DENNA
+  // klassificeringsrad - se PhysicalIdentityExceptionReview.
+  exceptionReviews PhysicalIdentityExceptionReview[]
+
+  @@index([brfId])
+  @@index([outcome])
+  @@map("property_designation_lookup")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-129: Physical Identity Exception Review
+// ---------------------------------------------------------------------------
+
+/// STEG 3 — lookup outcome (PropertyDesignationOutcome, redan befintlig)
+/// ÄR INTE varför en människa behöver granska. `reason` separerar VARFÖR
+/// (klassificerad orsak) från `decision` (vad granskaren faktiskt beslutade).
+enum PhysicalIdentityExceptionReason {
+  TYPO_VARIANT
+  OCR_VARIANT
+  MUNICIPALITY_MISMATCH
+  MULTIPLE_LANTMATERIET_MATCHES
+  NO_LANTMATERIET_MATCH
+  ALREADY_VERIFIED_VARIANT
+  SOURCE_CONFLICT
+  PROPERTY_COLLISION
+  INSUFFICIENT_EVIDENCE
+  OTHER
+}
+
+/// STEG 5 — en klassificering av SJÄLVA det råa fyndet/beteckningen (inte av
+/// granskningshändelsen). Sätts som en SIDOEFFEKT av vissa beslut
+/// (MARK_CANONICAL_EQUIVALENT → CANONICAL_EQUIVALENT, REJECT_FINDING →
+/// REJECTED_AS_FALSE_DESIGNATION). Raderar ALDRIG och ändrar ALDRIG den
+/// underliggande `ExtractedFinding`/`PropertyDesignationLookup`-raden -
+/// original evidence finns alltid kvar oförändrad.
+enum PhysicalIdentityFindingClassification {
+  CANONICAL_EQUIVALENT
+  SOURCE_VARIANT
+  UNRESOLVED_REAL_PROPERTY
+  REJECTED_AS_FALSE_DESIGNATION
+}
+
+/// STEG 6 — de ENDA tillåtna granskningsbesluten. `APPROVE_EXACT_MATCH`
+/// triggar den oförändrade canonical write path (BRF-127/128) via en
+/// dry-run/preflight FÖRST. Övriga beslut skriver ALDRIG fysisk identitet.
+enum PhysicalIdentityExceptionDecision {
+  APPROVE_EXACT_MATCH
+  MARK_CANONICAL_EQUIVALENT
+  KEEP_UNRESOLVED
+  REJECT_FINDING
+  MARK_CONFLICT
+}
+
+/// EN RAD PER GRANSKNINGSBESLUT (append-only, aldrig uppdaterad/raderad) -
+/// samma append-only-princip som `PropertyDesignationLookup`. Det AKTUELLA
+/// beslutet för en (brfId, normalizedDesignation) är alltid den SENAST
+/// SKAPADE raden - ett mänskligt beslut FÅR ändras (en granskare kan ångra
+/// sig), till skillnad från evidence-kvalitetsnivåer (VERIFIED/INFERRED)
+/// där "senaste raden" ALDRIG automatiskt är sanningen (CLAUDE.md §12) -
+/// här är det senaste MEDVETNA beslutet korrekt att använda.
+model PhysicalIdentityExceptionReview {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  /// Exakt samma normaliseringsfunktion som designation-recovery.ts -
+  /// ALDRIG fuzzy. Identifierar VILKEN specifik beteckning som granskas.
+  normalizedDesignation String @map("normalized_designation")
+
+  /// Länk till den klassificeringsrad (lookup outcome) granskaren faktiskt
+  /// såg - `SetNull` eftersom provenance-historiken aldrig får raderas bort
+  /// bara för att en enskild lookup-rad skulle tas bort.
+  sourceLookupId String?                    @map("source_lookup_id")
+  sourceLookup   PropertyDesignationLookup? @relation(fields: [sourceLookupId], references: [id], onDelete: SetNull)
+
+  reason               PhysicalIdentityExceptionReason        @map("reason")
+  classification       PhysicalIdentityFindingClassification? @map("classification")
+  /// Endast satt för MARK_CANONICAL_EQUIVALENT - vilken ANNAN, redan
+  /// verifierad normaliserad beteckning detta fynd i verkligheten är.
+  canonicalDesignation String?                                @map("canonical_designation")
+
+  decision     PhysicalIdentityExceptionDecision @map("decision")
+  decisionNote String                            @map("decision_note")
+
+  /// Stale-write-skydd (samma princip som BRF-114:s `reviewVersion`): ett
+  /// hash av det underlag granskaren faktiskt bedömde. Ett nytt beslut
+  /// avvisas av service-lagret om underlaget hunnit ändras sedan dess.
+  reviewVersion String @map("review_version")
+
+  decidedAt   DateTime @default(now()) @map("decided_at")
+  decidedById String?  @map("decided_by_id")
+  decidedBy   User?    @relation(fields: [decidedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([brfId, normalizedDesignation])
+  @@index([decidedAt])
+  @@map("physical_identity_exception_review")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-133: Physical Identity Review Queue (blockerade reverification-fynd)
+// ---------------------------------------------------------------------------
+
+/// Vilken av BRF-131/132s TVÅ ömsesidigt inkompatibla verifieringsvägar
+/// (se CLAUDE.md `## Fysisk identitet`) ett granskningsobjekt kommer ifrån.
+/// UNKNOWN förekommer ALDRIG här - en UNKNOWN-identitet körs av ingen runner
+/// och når därför aldrig klassificering.
+enum PhysicalIdentityReviewVerificationMode {
+  ADDRESS_BASED
+  REGISTER_UNIT_BASED
+}
+
+/// Endast de två klassificeringar som BRF-131/132s `classifyReverification()`
+/// ALDRIG auto-applicerar. NO_CHANGE/ATTRIBUTE_ENRICHMENT skapar aldrig ett
+/// granskningsobjekt (STEG 2) - SOURCE_UNAVAILABLE/ERROR hanteras av
+/// runnerns egen rapportering, inte av denna kö (STEG 2).
+enum PhysicalIdentityReviewClassification {
+  STRUCTURAL_CHANGE
+  IDENTITY_CONFLICT
+}
+
+/// STEG 3 — OPEN är det enda icke-terminala tillståndet. APPROVED/REJECTED/
+/// STALE/SUPERSEDED öppnas ALDRIG implicit igen (STEG 3, DoD #16).
+enum PhysicalIdentityReviewStatus {
+  OPEN
+  APPROVED
+  REJECTED
+  STALE
+  SUPERSEDED
+}
+
+/// STEG 5 — de ENDA beslut en operatör kan fatta. DEFER ändrar aldrig status
+/// (lämnar OPEN, loggas ändå i det append-only granskningsspåret nedan).
+/// Ingen fri JSON-redigering, inget bulk-beslut.
+enum PhysicalIdentityReviewDecisionType {
+  APPROVE_PROPOSED
+  KEEP_CURRENT
+  DEFER
+}
+
+/// STEG 1 — EN rad per unik (brfId, verificationMode)-granskningsplats.
+/// Representerar BESLUTSTILLFÄLLET (moduldoc nedan): `currentSnapshot`/
+/// `proposedSnapshot` fryses vid SKAPANDET och ändras aldrig av senare
+/// canonical-skrivningar - `reviewVersion` (STEG 4, samma mönster som
+/// BRF-129/BRF-114) upptäcker om canonical data hunnit ändras sedan dess.
+///
+/// Snapshots lagras som JSON (inte bara referenser) av två skäl: (1)
+/// `proposedSnapshot` (den föreslagna, ANNU EJ tillämpade identiteten) har
+/// INGEN annan canonical lagringsplats alls - den existerar bara som ett
+/// ephemeralt `PhysicalIdentity`-resultat från en reverification-körning.
+/// (2) `currentSnapshot` MÅSTE vara en frusen ögonblicksbild, inte en live
+/// referens - annars skulle en senare, orelaterad ändring av BRF:ens
+/// canonical identitet tyst ändra vad operatören ser retroaktivt (STEG 1s
+/// explicita krav: "Senare canonical data får inte tyst ändra historiken").
+model PhysicalIdentityReviewItem {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  verificationMode PhysicalIdentityReviewVerificationMode @map("verification_mode")
+  classification   PhysicalIdentityReviewClassification   @map("classification")
+  status           PhysicalIdentityReviewStatus           @default(OPEN)
+
+  /// `PhysicalIdentity` (physical-identity-types.ts) som den var lagrad vid
+  /// skapandet av detta granskningsobjekt - fryst, aldrig omräknad.
+  currentSnapshot  Json @map("current_snapshot")
+  /// `PhysicalIdentity` som en reverification-körning FÖRESLOG men aldrig
+  /// applicerade (blockerad av `shouldApply()`).
+  proposedSnapshot Json @map("proposed_snapshot")
+
+  /// Deterministisk hash av `currentSnapshot`s meningsfulla fält (se
+  /// `physical-identity-review-fingerprint.ts`) - används för dedupe OCH
+  /// för att vid godkännande upptäcka om canonical data hunnit ändras.
+  currentFingerprint  String @map("current_fingerprint")
+  /// Samma, men av `proposedSnapshot`.
+  proposedFingerprint String @map("proposed_fingerprint")
+
+  /// Samma läsbara anledning `classifyReverification()` redan producerar -
+  /// återanvänd, aldrig omformulerad.
+  reason String
+
+  /// Kort, läsbar beskrivning av VILKEN körning som producerade fyndet
+  /// (t.ex. "BRF-131 Pilot C, 2026-09-12" eller "BRF-133 STEG 14-backfill") -
+  /// INTE en serialiserad run-rapport (samma medvetna begränsning som
+  /// `BrfWorkItem.reason`).
+  sourceRunLabel String? @map("source_run_label")
+
+  /// Stale-write-skydd (BRF-129/BRF-114-mönstret): hash av
+  /// (currentFingerprint, proposedFingerprint, classification, status).
+  /// Ett godkännande/avslag skickas ALLTID med den `reviewVersion` klienten
+  /// senast såg - avviker den från en färskt omräknad version vid
+  /// beslutsögonblicket har något ändrats (STEG 4).
+  reviewVersion String @map("review_version")
+
+  decision     PhysicalIdentityReviewDecisionType?
+  decisionNote String?                             @map("decision_note")
+  decidedAt    DateTime?                           @map("decided_at")
+  decidedById  String?                             @map("decided_by_id")
+  decidedBy    User?                               @relation(fields: [decidedById], references: [id])
+
+  /// STEG 5 DEFER ackumulerar noteringar HÄR utan att ändra status/decision -
+  /// samma append-array-mönster som `BrfPhysicalAddress.notes`.
+  deferNotes String[] @default([]) @map("defer_notes")
+
+  /// STEG 3 SUPERSEDED - självrelation till det NYA objekt som ersatte detta
+  /// (satt på det GAMLA objektet när ett nytt skapas för samma
+  /// brfId+verificationMode med ett ändrat fingerprint-par).
+  supersededById String?                     @unique @map("superseded_by_id")
+  supersededBy   PhysicalIdentityReviewItem? @relation("Supersession", fields: [supersededById], references: [id])
+  supersedes     PhysicalIdentityReviewItem? @relation("Supersession")
+
+  auditEvents PhysicalIdentityReviewAuditEvent[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  /// STEG 2 dedupe/idempotens: högst ETT OPEN-objekt per (BRF, väg,
+  /// klassificering) - en upprepad, oförändrad körning skapar aldrig en
+  /// dubblett (service-lagret slår upp befintligt OPEN-objekt FÖRST).
+  @@index([brfId, verificationMode, status])
+  @@index([status, classification])
+  @@index([createdAt])
+  @@map("physical_identity_review_item")
+}
+
+/// STEG 12 — append-only revisionslogg, en rad PER FÖRSÖK (lyckat eller ej,
+/// inklusive DEFER) att fatta ett beslut om ett granskningsobjekt. Raderas
+/// och ändras ALDRIG - `PhysicalIdentityReviewItem`s egna `decision`-fält
+/// speglar bara det SENASTE, terminala beslutet; denna tabell bevarar HELA
+/// historiken (flera DEFER-försök innan ett slutgiltigt APPROVE/REJECT).
+model PhysicalIdentityReviewAuditEvent {
+  id           String                     @id @default(cuid())
+  reviewItemId String                     @map("review_item_id")
+  reviewItem   PhysicalIdentityReviewItem @relation(fields: [reviewItemId], references: [id], onDelete: Cascade)
+
+  decision PhysicalIdentityReviewDecisionType
+
+  /// Fingerprints/reviewVersion VID DETTA FÖRSÖKS TIDPUNKT - skiljer sig
+  /// `reviewVersionAtEvent` från objektets nuvarande `reviewVersion` vid en
+  /// senare inspektion vet man att objektet hunnit ändras sedan detta försök.
+  reviewVersionAtEvent       String @map("review_version_at_event")
+  currentFingerprintAtEvent  String @map("current_fingerprint_at_event")
+  proposedFingerprintAtEvent String @map("proposed_fingerprint_at_event")
+
+  /// Vad som faktiskt hände: "APPLIED" (canonical persistence lyckades),
+  /// "REJECTED_NO_WRITE" (KEEP_CURRENT/DEFER, medvetet ingen skrivning),
+  /// "STALE_BLOCKED" (avvisad av reviewVersion-kontrollen), "APPLY_FAILED"
+  /// (canonical persistence kastade). Fri text, inte en enum - en ny,
+  /// framtida guard-orsak ska aldrig kräva en schemaändring här.
+  applyResult String @map("apply_result")
+
+  note String?
+
+  decidedById String? @map("decided_by_id")
+  decidedBy   User?   @relation(fields: [decidedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([reviewItemId])
+  @@index([createdAt])
+  @@map("physical_identity_review_audit_event")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-145: Address Source Conflict Review
+// ---------------------------------------------------------------------------
+
+/// STEG 14 — OPEN är det enda icke-terminala tillståndet, exakt samma
+/// princip som `PhysicalIdentityReviewStatus` (BRF-133). RESOLVED sätts av
+/// ett USE_*/KEEP_UNRESOLVED-beslut. STALE sätts av server-side
+/// revalidering när någon av källadresserna hunnit ändras sedan objektet
+/// skapades. SUPERSEDED sätts på ett gammalt OPEN-objekt när ett NYTT skapas
+/// för samma (brfId) efter att den underliggande konflikten ändrats.
+enum AddressSourceConflictStatus {
+  OPEN
+  RESOLVED
+  STALE
+  SUPERSEDED
+}
+
+/// STEG 15 — de ENDA tillåtna besluten. DEFER representeras MEDVETET inte
+/// som ett eget värde - att lämna objektet OPEN utan beslut ÄR "avvakta"
+/// (samma resonemang som BRF-133s `DEFER` fast utan en separat markering,
+/// eftersom denna kö - till skillnad från BRF-133 - inte behöver ackumulera
+/// fristående defer-noteringar). Ingen av dessa beslut sätter någonsin
+/// VERIFIED/property/building - se moduldoc i service-filen (STEG 16).
+enum AddressSourceConflictDecisionType {
+  USE_BRF_SOURCE_ADDRESS
+  USE_BOLAGSVERKET_ADDRESS
+  KEEP_UNRESOLVED
+}
+
+/// BRF-145 — en genuin, kvarvarande adresskällkonflikt (BRF-postens
+/// korrespondensadress vs Bolagsverkets senaste snapshot) för en BRF som
+/// ANNARS saknar en `BrfPhysicalAddress`-rad helt (aldrig population-körd -
+/// se BRF-143/BRF-144). Skild från `PhysicalIdentityReviewItem` (BRF-133,
+/// bunden till en REDAN VERIFIED identitets fastighets-/byggnadsmängd) och
+/// från `PhysicalIdentityExceptionReview` (BRF-129, bunden till en
+/// `normalizedDesignation`) - ingen av dessa kan uttrycka "två plausibla
+/// KÄLLADRESSER för en BRF som ännu inte har någon fysisk identitet alls"
+/// utan en schemaändring (BRF-144 STEG 12/13, medvetet inte återanvänt).
+///
+/// EN RAD PER (brfId)-granskningsplats vid varje givet tillfälle - samma
+/// append-only/supersede-princip som BRF-133: `brfSourceAddress`/
+/// `bolagsverketSourceAddress` fryses vid SKAPANDET och ändras aldrig.
+model AddressSourceConflictReview {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  /// Frusna råa `AdministrativeAddress`-snapshots (careOf/street/postalCode/
+  /// postalCity) vid granskningsobjektets skapande - ALDRIG omräknade i
+  /// efterhand. Samma motivering som BRF-133s `currentSnapshot`/
+  /// `proposedSnapshot`: operatören ska se EXAKT vad som gällde vid
+  /// klassificeringstillfället.
+  brfSourceAddress          Json @map("brf_source_address")
+  bolagsverketSourceAddress Json @map("bolagsverket_source_address")
+
+  /// Läsbar konflikttaxonomi-kategori (BRF-144: SAME_STREET_DIFFERENT_NUMBER/
+  /// DIFFERENT_STREET/etc) - fri text, inte en enum, så att en framtida ny
+  /// kategori aldrig kräver en schemaändring här.
+  conflictReason String @map("conflict_reason")
+
+  status AddressSourceConflictStatus @default(OPEN)
+
+  /// Deterministisk hash av (brfSourceAddress, bolagsverketSourceAddress) -
+  /// se `address-source-conflict-fingerprint.ts`. Ändras OM OCH ENDAST OM
+  /// någon av de två källadresserna materiellt ändras.
+  fingerprint String @map("fingerprint")
+
+  /// Stale-write-skydd (samma BRF-114/129/133-mönster): hash av
+  /// (fingerprint, status). Ett beslut skickas alltid med den `reviewVersion`
+  /// klienten senast såg.
+  reviewVersion String @map("review_version")
+
+  decision     AddressSourceConflictDecisionType?
+  decisionNote String?                            @map("decision_note")
+  decidedAt    DateTime?                          @map("decided_at")
+  decidedById  String?                            @map("decided_by_id")
+  decidedBy    User?                              @relation(fields: [decidedById], references: [id])
+
+  /// STEG 14 SUPERSEDED — självrelation till det NYA objekt som ersatte
+  /// detta (satt på det GAMLA objektet).
+  supersededById String?                      @unique @map("superseded_by_id")
+  supersededBy   AddressSourceConflictReview? @relation("AddressSourceConflictSupersession", fields: [supersededById], references: [id])
+  supersedes     AddressSourceConflictReview? @relation("AddressSourceConflictSupersession")
+
+  auditEvents AddressSourceConflictAuditEvent[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([brfId, status])
+  @@index([status])
+  @@map("address_source_conflict_review")
+}
+
+/// Append-only audit-logg, samma princip som `PhysicalIdentityReviewAuditEvent`.
+model AddressSourceConflictAuditEvent {
+  id           String                      @id @default(cuid())
+  reviewItemId String                      @map("review_item_id")
+  reviewItem   AddressSourceConflictReview @relation(fields: [reviewItemId], references: [id], onDelete: Cascade)
+
+  decision AddressSourceConflictDecisionType?
+
+  reviewVersionAtEvent String @map("review_version_at_event")
+  fingerprintAtEvent   String @map("fingerprint_at_event")
+
+  /// "RESOLVED" (beslut sparat), "STALE_BLOCKED" (avvisad av
+  /// fingerprint-kontrollen), "VERSION_MISMATCH" (avvisad reviewVersion) -
+  /// fri text, inte en enum.
+  outcome String
+
+  note String?
+
+  decidedById String? @map("decided_by_id")
+  decidedBy   User?   @relation(fields: [decidedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([reviewItemId])
+  @@map("address_source_conflict_audit_event")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-145 (Board Person Identity Review & Safe Resolution) — namnkollision
+// med den TIDIGARE, orelaterade BRF-145 (Address Source Conflict Review,
+// 2026-09-15, direkt ovan) - se CLAUDE.md/memory "Sprint-ID-kollisioner".
+// Denna sprint fortsätter BRF-144:s planner (board-person-key-backfill-
+// planner.ts) - de 66 BoardMember-rader/21 grupper den klassificerade
+// REVIEW_REQUIRED (blockerad automatisk personKey-bakåtfyllning) får här en
+// mänsklig granskningskö, exakt samma arkitektur som AddressSourceConflict-
+// Review direkt ovan (fingerprint/reviewVersion-stale-skydd, supersession,
+// append-only audit-händelser). SKILLNAD: en godkänd SAME_PERSON kräver en
+// SEPARAT apply-åtgärd (status går OPEN -> PENDING_APPLY -> RESOLVED) - se
+// board-person-identity-review.service.ts. Ett beslut ändrar ALDRIG name/
+// role/mandate/kontaktdata/dokumentproveniens - SAME_PERSON-apply skriver
+// UTESLUTANDE BoardMember.personKey på exakt de rader granskningen gäller.
+// ---------------------------------------------------------------------------
+
+/// OPEN (väntar på beslut) -> PENDING_APPLY (SAME_PERSON beslutat, väntar på
+/// den separata, guard:ade apply-åtgärden - STEG 10/11) -> RESOLVED
+/// (terminal - antingen en applicerad SAME_PERSON, eller ett direkt
+/// terminalt beslut: DIFFERENT_PERSONS/KEEP_SEPARATE_UNRESOLVED/
+/// REJECT_REVIEW, som aldrig kräver en skrivning). STALE (underlaget har
+/// ändrats sedan granskningsobjektet skapades - upptäckt vid decide/apply,
+/// aldrig applicerad). SUPERSEDED (en NY OPEN-rad för samma identitetsgrupp
+/// ersatte denna INNAN ett beslut fattades).
+enum BoardPersonIdentityReviewStatus {
+  OPEN
+  PENDING_APPLY
+  RESOLVED
+  STALE
+  SUPERSEDED
+}
+
+/// STEG 3 - de fyra ENDA tillåtna reviewerbesluten. SAME_PERSON kräver en
+/// separat apply (se status ovan); de tre övriga ÄR redan sin egen
+/// resolution (ingen efterföljande skrivning).
+enum BoardPersonIdentityReviewDecisionType {
+  SAME_PERSON
+  DIFFERENT_PERSONS
+  KEEP_SEPARATE_UNRESOLVED
+  REJECT_REVIEW
+}
+
+/// STEG 8 - rena ANALYSKATEGORIER för att hjälpa en granskare tolka VARFÖR
+/// samma namn bär flera roller/förekomster samma år - ALDRIG en automatisk
+/// merge-regel (se board-person-identity-role-analysis.ts).
+enum BoardPersonIdentityRoleConflictCategory {
+  /// Rollparet är en känd, formellt naturlig kombination i en svensk BRF-
+  /// styrelse (t.ex. ordförande/vice ordförande/kassör/sekreterare ÄR även
+  /// formellt ledamot) - stödjer (men avgör ALDRIG ensamt) SAME_PERSON.
+  COMPATIBLE_ROLE_COMBINATION
+  /// Samma roll, samma år, flera BoardMember-rader - sannolikt samma
+  /// verkliga styrelsesammansättning omnämnd i flera separata dokument-
+  /// uppladdningar (överlappande räkenskapsår, se STEG 7) snarare än en
+  /// rollkonflikt.
+  POSSIBLE_DUPLICATE_EXTRACTION
+  /// Rollparet saknar en rimlig gemensam förklaring (t.ex. två sinsemellan
+  /// oförenliga specialroller) - starkare signal för olika personer ELLER
+  /// ett genuint rollbyte under året, kräver mänsklig bedömning.
+  TRUE_ROLE_CONFLICT
+  /// Data räcker inte för att placera gruppen i någon av ovanstående
+  /// kategorier.
+  INSUFFICIENT_EVIDENCE
+}
+
+model BoardPersonIdentityReview {
+  id    String @id @default(cuid())
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  /// Normaliserad identitet (computePersonKey(name), board-member-identity.ts)
+  /// för DENNA grupp - tillsammans med brfId den stabila "platsen" en ny
+  /// generator-körning matchar mot (se board-person-identity-review-
+  /// generator.ts). Samma exakta sträng som SKULLE skrivas till samtliga
+  /// berörda BoardMember.personKey OM ett SAME_PERSON-beslut appliceras -
+  /// EN sträng, inget separat "proposed"-fält (identiteten och förslaget är
+  /// per konstruktion identiska här).
+  candidatePersonKey String @map("candidate_person_key")
+
+  /// Frusna BoardMember.id (sorterade) vid granskningsobjektets skapande -
+  /// se apply()-guardsen (STEG 11) som ALDRIG litar blint på denna array
+  /// utan omvärderar den mot LIVE data.
+  boardMemberIds Json @map("board_member_ids")
+
+  /// Fruset, läsbart underlag per rad (namn/roll/år/dokument/sida/utdrag/
+  /// kontakt/personKey) - EXAKT det en granskare bedömde. Aldrig omräknat
+  /// i efterhand (samma princip som BRF-133s currentSnapshot).
+  evidenceSnapshot Json @map("evidence_snapshot")
+
+  /// Rå(a) blockerarkod(er) från BRF-144:s planner (t.ex.
+  /// "SAME_YEAR_ROLE_CONFLICT:2025") - teknisk information, se STEG 6.
+  blockers Json @map("blockers")
+
+  roleConflictCategory BoardPersonIdentityRoleConflictCategory @map("role_conflict_category")
+
+  /// Läsbar svensk förklaring (STEG 6/8) - t.ex. "Samma namn förekommer med
+  /// två roller under samma styrelseår."
+  reason String
+
+  /// Deterministisk hash av (boardMemberIds, evidenceSnapshot) - se
+  /// board-person-identity-review-fingerprint.ts. Ändras om och endast om
+  /// den underliggande gruppens data materiellt ändras.
+  fingerprint String @map("fingerprint")
+
+  /// Stale-write-skydd (BRF-114/129/133/145-mönstret): hash av
+  /// (fingerprint, status).
+  reviewVersion String @map("review_version")
+
+  status BoardPersonIdentityReviewStatus @default(OPEN)
+
+  decision     BoardPersonIdentityReviewDecisionType?
+  decisionNote String?                                @map("decision_note")
+  decidedAt    DateTime?                              @map("decided_at")
+  decidedById  String?                                @map("decided_by_id")
+  decidedBy    User?                                  @relation("BoardPersonIdentityReviewDecidedBy", fields: [decidedById], references: [id])
+
+  /// STEG 10/11/12 - satt ENDAST när ett godkänt SAME_PERSON faktiskt
+  /// skrivit personKey (skild från decidedAt/decidedById - samma
+  /// beslutslager-princip som BoardMember.reviewedAt vs appliedAt).
+  appliedAt   DateTime? @map("applied_at")
+  appliedById String?   @map("applied_by_id")
+  appliedBy   User?     @relation("BoardPersonIdentityReviewAppliedBy", fields: [appliedById], references: [id])
+
+  /// STEG 13/14/21 — en NY OPEN-rad för samma (brfId, candidatePersonKey)
+  /// skapad INNAN denna fick ett beslut (generator-drivet, idempotent
+  /// dedupe/supersede, se service). Satt på den GAMLA raden.
+  supersededById String?                    @unique @map("superseded_by_id")
+  supersededBy   BoardPersonIdentityReview? @relation("BoardPersonIdentityReviewSupersession", fields: [supersededById], references: [id])
+  supersedes     BoardPersonIdentityReview? @relation("BoardPersonIdentityReviewSupersession")
+
+  auditEvents BoardPersonIdentityReviewAuditEvent[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([brfId, candidatePersonKey])
+  @@index([status])
+  @@index([decidedAt])
+  @@map("board_person_identity_review")
+}
+
+model BoardPersonIdentityReviewAuditEvent {
+  id           String                    @id @default(cuid())
+  reviewItemId String                    @map("review_item_id")
+  reviewItem   BoardPersonIdentityReview @relation(fields: [reviewItemId], references: [id], onDelete: Cascade)
+
+  decision BoardPersonIdentityReviewDecisionType?
+
+  reviewVersionAtEvent String @map("review_version_at_event")
+  fingerprintAtEvent   String @map("fingerprint_at_event")
+
+  /// "DECIDED_TERMINAL" (DIFFERENT_PERSONS/KEEP_SEPARATE_UNRESOLVED/
+  /// REJECT_REVIEW sparat), "PENDING_APPLY_RECORDED" (SAME_PERSON beslutat,
+  /// väntar på apply), "APPLIED" (SAME_PERSON:s personKey-skrivning
+  /// genomförd), "STALE_BLOCKED", "VERSION_MISMATCH", "ALREADY_RESOLVED" -
+  /// fri text, inte en enum (samma konvention som AddressSourceConflict-
+  /// AuditEvent.outcome).
+  outcome String
+
+  note String?
+
+  decidedById String? @map("decided_by_id")
+  decidedBy   User?   @relation(fields: [decidedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([reviewItemId])
+  @@map("board_person_identity_review_audit_event")
+}
+
+// ---------------------------------------------------------------------------
+// BRF-134: Controlled Physical Identity Population (orkestrering av BRF-131/132)
+// ---------------------------------------------------------------------------
+
+/// Vilken av BRF-131/132s reverification-runners denna körning orkestrerar.
+/// Samma två lägen som `PhysicalIdentityReviewVerificationMode` (BRF-133) -
+/// en separat enum ändå, eftersom en PopulationRun är ett annat begrepp
+/// (en körning) än en granskningsplats (en identitet).
+enum PopulationRunMode {
+  ADDRESS_BASED
+  REGISTER_UNIT_BASED
+}
+
+/// STEG 0-mönster: PREPARED (målen frusna, ingen dry-run ännu) →
+/// DRY_RUN_COMPLETED (samtliga mål klassificerade, väntar på operatörens
+/// apply-beslut) → SAFETY_BLOCKED (safety-tröskel överskreds, apply
+/// vägras tills ett NYTT run förbereds) → COMPLETED (apply-fasen klar för
+/// samtliga mål, oavsett hur många som faktiskt skrevs) → FAILED (ett
+/// oväntat, orkestreringsnivå-fel - skilt från en enskild måls egen,
+/// hanterade ERROR-klassificering). Inget terminalt tillstånd
+/// (SAFETY_BLOCKED/COMPLETED/FAILED) återstartas implicit - ett nytt
+/// försök kräver ett nytt, separat förberett run (STEG 16/DoD).
+enum PopulationRunStatus {
+  PREPARED
+  DRY_RUN_COMPLETED
+  SAFETY_BLOCKED
+  COMPLETED
+  FAILED
+}
+
+/// STEG 2: PENDING (ännu obehandlat i aktuell fas) → DRY_RUN_DONE (klassificerat,
+/// väntar på apply) → APPLY_DONE (apply-fasen försökt för detta mål - `applied`
+/// avgör om en faktisk skrivning skedde). Per-mål-status, inte per-run - detta
+/// är vad som gör resume möjligt utan att gissa var en avbruten körning stod.
+enum PopulationRunTargetStatus {
+  PENDING
+  DRY_RUN_DONE
+  APPLY_DONE
+}
+
+/// STEG 1 — en operatörsstyrd körning som orkestrerar (ALDRIG duplicerar)
+/// BRF-131/132s redan befintliga `findEligibleCandidates()`/`run()`.
+/// Räknarna nedan är alltid en SUMMA av `PopulationRunTarget`-radernas
+/// faktiska klassificering - aldrig ett självständigt räknat värde som
+/// skulle kunna divergera (samma "en delad sanning"-princip som CLAUDE.md
+/// redan kräver, BRF-072A).
+model PopulationRun {
+  id     String              @id @default(cuid())
+  mode   PopulationRunMode
+  status PopulationRunStatus @default(PREPARED)
+
+  /// STEG 4 — konservativ övre gräns, samma som BRF-131/132: <=25.
+  batchSize   Int
+  targetCount Int
+
+  processedCount   Int @default(0)
+  enrichmentCount  Int @default(0)
+  structuralCount  Int @default(0)
+  conflictCount    Int @default(0)
+  noChangeCount    Int @default(0)
+  unavailableCount Int @default(0)
+  errorCount       Int @default(0)
+  skippedCount     Int @default(0)
+
+  /// STEG 5 — det senaste safety-utvärderingsresultatet (pass/reasons),
+  /// sparat för spårbarhet - inte bara ett booleskt "gick igenom".
+  safetyEvaluation Json?
+  failureReason    String?
+
+  createdAt         DateTime  @default(now())
+  dryRunCompletedAt DateTime?
+  applyStartedAt    DateTime?
+  completedAt       DateTime?
+
+  targets PopulationRunTarget[]
+
+  @@index([mode, status])
+  @@index([createdAt])
+  @@map("population_run")
+}
+
+/// STEG 2 — EN frusen rad per mål vid förberedelsetillfället. `ordinal`
+/// bevarar den ursprungliga, frysta ordningen (för läsbar rapportering,
+/// aldrig för att avgöra behandlingsordning - mål behandlas sekventiellt
+/// i frysningsordning ändå, men ordning är INTE en säkerhetsegenskap här).
+model PopulationRunTarget {
+  id    String        @id @default(cuid())
+  runId String        @map("run_id")
+  run   PopulationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  brfId String @map("brf_id")
+  brf   Brf    @relation(fields: [brfId], references: [id], onDelete: Cascade)
+
+  ordinal Int
+
+  /// Läsbar ögonblicksbild av VARFÖR målet var eligible vid frysningstillfället
+  /// (t.ex. "2 fastighet(er), 3 byggnad(er)") - ren proveniens, aldrig omvärderad.
+  eligibilityReason String? @map("eligibility_reason")
+
+  status PopulationRunTargetStatus @default(PENDING)
+
+  dryRunClassification String? @map("dry_run_classification")
+  dryRunReason         String? @map("dry_run_reason")
+  applyClassification  String? @map("apply_classification")
+  applyReason          String? @map("apply_reason")
+  applied              Boolean @default(false)
+
+  attempts  Int     @default(0)
+  lastError String? @map("last_error")
+
+  dryRunAt  DateTime? @map("dry_run_at")
+  appliedAt DateTime? @map("applied_at")
+
+  @@unique([runId, brfId])
+  @@index([runId, status])
+  @@map("population_run_target")
 }

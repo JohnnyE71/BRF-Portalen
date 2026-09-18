@@ -57,6 +57,26 @@ export class UpdateAgreementServiceDto {
   groupAgreement?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  includedInFee?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  fiberToProperty?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  openNetwork?: boolean;
+
+  @IsOptional()
+  @IsString()
+  networkOwnerId?: string;
+
+  @IsOptional()
+  @IsString()
+  communicationsOperatorId?: string;
+
+  @IsOptional()
   @IsString()
   notes?: string;
 

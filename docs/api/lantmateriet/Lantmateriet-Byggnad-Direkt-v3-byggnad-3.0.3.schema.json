@@ -1,0 +1,833 @@
+{
+  "$id": "https://namespace.lantmateriet.se/distribution/produkter/byggnad/v3/byggnad-3.0.3.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Byggnad Direkt",
+  "description": "Schema för Byggnad Direkt",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/idRequest"
+        },
+        {
+          "$ref": "#/$defs/geometriRequest"
+        }
+      ]
+    },
+    "response": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/byggnadResponse"
+        },
+        {
+          "$ref": "#/$defs/byggnadsreferensResponse"
+        },
+        {
+          "$ref": "https://namespace.lantmateriet.se/distribution/produkter/fault/v1/fault-1.1.json"
+        }
+      ]
+    },
+
+    "idRequest": {
+      "title": "IdRequest",
+      "type": "array",
+      "description": "Hämta byggnad med angiven identifierare.",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 1
+    },
+
+    "geometriRequest": {
+      "title": "GeometriRequest",
+      "type": "object",
+      "description": "Hitta byggnad med geometri",
+      "properties": {
+        "geometri": {
+          "$ref": "https://namespace.lantmateriet.se/distribution/produkter/geojson/v1/geojson-1.2.json#/$defs/geometry",
+          "description": "Hitta byggnad som berörs av angiven geometri"
+        },
+        "buffer": {
+          "type": "integer",
+          "description": "Område runt den angivna geometrin som ska ingå i sökträffen"
+        }
+      },
+      "required": [
+        "geometri"
+      ],
+      "additionalProperties": false
+    },
+
+    "byggnadsreferensResponse": {
+      "title": "Byggnadsreferens Response",
+      "type": "array",
+      "description": "Ingen, en eller flera identifierare för byggnad",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "byggnadsreferens": {
+      "title": "Byggnadsreferens",
+      "type": "object",
+      "description": "Referensinformation till en byggnad",
+      "properties": {
+        "objektidentitet": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Anger byggnads unika identifierare"
+        }
+      },
+      "required": [
+        "objektidentitet"
+      ]
+    },
+    "byggnadResponse": {
+      "title": "Byggnad FeatureCollection",
+      "description": "Behållare för byggnader - ingen, en eller flera sökträffar av typen byggnad",
+      "allOf": [
+        {
+          "$ref": "https://namespace.lantmateriet.se/distribution/produkter/geojson/v1/geojson-1.2.json#/$defs/featureCollection"
+        },
+        {
+          "properties": {
+            "features": {
+              "type": "array",
+              "description": "Byggnader",
+              "items": {
+                "$ref": "#/$defs/byggnad"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "byggnad": {
+      "title": "Byggnad Feature",
+      "type": "object",
+      "description": "Innehåller information om en byggnad",
+      "allOf": [
+        {
+          "$ref": "https://namespace.lantmateriet.se/distribution/produkter/geojson/v1/geojson-1.2.json#/$defs/feature"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "geometry": {
+              "type": "null"
+            },
+            "properties": {
+              "properties": {
+                "objektstatus": {
+                  "$ref": "#/$defs/objektstatus"
+                },
+                "byggnadsattribut": {
+                  "$ref": "#/$defs/byggnadsattribut"
+                },
+                "byggnadsanmarkning": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/byggnadsanmarkning"
+                  }
+                },
+                "byggnadsnamn": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/byggnadsnamn"
+                  }
+                },
+                "byggnadsandamal": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/bostad"
+                      },
+                      {
+                        "$ref": "#/$defs/verksamhet"
+                      },
+                      {
+                        "$ref": "#/$defs/ekonomibyggnad"
+                      },
+                      {
+                        "$ref": "#/$defs/komplementbyggnad"
+                      },
+                      {
+                        "$ref": "#/$defs/industri"
+                      },
+                      {
+                        "$ref": "#/$defs/samhallsfunktion"
+                      },
+                      {
+                        "$ref": "#/$defs/ovrigbyggnad"
+                      }
+                    ]
+                  }
+                },
+                "skyddsrum": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/skyddsrum"
+                  }
+                },
+                "entre": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/entre"
+                  }
+                },
+                "byggnadsdel": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/byggnadsdel"
+                  }
+                },
+                "tillhor": {
+                  "type": "object",
+                  "properties": {
+                    "registerenhetsreferens": {
+                      "$ref": "#/$defs/registerenhetsreferens"
+                    }
+                  },
+                  "required": [
+                    "registerenhetsreferens"
+                  ],
+                  "additionalProperties": false
+                },
+                "liggerPa": {
+                  "type": "object",
+                  "properties": {
+                    "registerenhetsreferens": {
+                      "$ref": "#/$defs/registerenhetsreferens"
+                    }
+                  },
+                  "required": [
+                    "registerenhetsreferens"
+                  ],
+                  "additionalProperties": false
+                },
+                "berorsAv": {
+                  "type": "object",
+                  "properties": {
+                    "registerenhetsreferens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/registerenhetsreferens"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "byggnadsattribut": {
+      "title": "Byggnadsattribut",
+      "type": "object",
+      "properties": {
+        "husnummer": {
+          "description": "Husnummer",
+          "type": "integer"
+        },
+        "nybyggnadsar": {
+          "description": "Nybyggnadsår",
+          "type": "integer"
+        },
+        "undantagenFranAdressattning": {
+          "description": "Undantagen från adressättning",
+          "type": "boolean"
+        },
+        "huvudbyggnad": {
+          "description": "Huvudbyggnad",
+          "type": "boolean"
+        },
+        "tillbyggnadsar": {
+          "description": "Tillbyggnadsår",
+          "type": "integer"
+        },
+        "ofriGrund": {
+          "description": "Ofri grund",
+          "type": "boolean"
+        },
+        "byggnadsservitut": {
+          "description": "Byggnadsservitut",
+          "type": "boolean"
+        }
+      }
+    },
+    "byggnadsanmarkning": {
+      "title": "Byggnadsanmärkning",
+      "type": "object",
+      "properties": {
+        "anmarkningstyp": {
+          "const": "Belägen på oidentifierat område"
+        },
+        "anmarkningstext": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "anmarkningstyp",
+        "anmarkningstext"
+      ],
+      "additionalProperties": false
+    },
+    "byggnadsnamn": {
+      "title": "Byggnadsnamn",
+      "type": "object",
+      "properties": {
+        "ortid": {
+          "type": "string"
+        },
+        "namn": {
+          "type": "string"
+        },
+        "namntyp": {
+          "type": "string",
+          "enum": [
+            "Huvudnamn topografi",
+            "Övrigt namn topografi"
+          ]
+        }
+      },
+      "required": [
+        "namn",
+        "namntyp"
+      ],
+      "additionalProperties": false
+    },
+    "byggnadsandamal": {
+      "title": "Byggnadsändamål",
+      "type": "object",
+      "properties": {
+        "osakertAndamal": {
+          "type": "boolean"
+        },
+        "huvudandamal": {
+          "type": "boolean"
+        }
+      }
+    },
+    "bostad": {
+      "title": "Bostadsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Bostad"
+            },
+            "andamal": {
+              "type": "string",
+              "enum": [
+                "Småhus friliggande",
+                "Småhus kedjehus",
+                "Småhus radhus",
+                "Småhus med flera lägenheter",
+                "Flerfamiljshus",
+                "Ospecificerad"
+              ]
+            },
+            "totalBoarea": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "typ",
+            "andamal"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "verksamhet": {
+      "title": "Verksamhetsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Verksamhet"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ"
+      ]
+    },
+    "ekonomibyggnad": {
+      "title": "Ekonomibyggnadsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Ekonomibyggnad"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ"
+      ]
+    },
+    "komplementbyggnad": {
+      "title": "Komplementbyggnadsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Komplementbyggnad"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ"
+      ]
+    },
+    "industri": {
+      "title": "Industrändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Industri"
+            },
+            "andamal": {
+              "type": "string",
+              "enum": [
+                "Industrihotell",
+                "Metall- eller maskinindustri",
+                "Textilindustri",
+                "Trävaruindustri",
+                "Annan tillverkningsindustri",
+                "Övrig industribyggnad",
+                "Ospecificerad"
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ",
+        "andamal"
+      ]
+    },
+    "samhallsfunktion": {
+      "title": "Samhällsfunktionsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "Samhallsfunktion"
+            },
+            "andamal": {
+              "type": "string",
+              "enum": [
+                "Badhus",
+                "Brandstation",
+                "Busstation",
+                "Djursjukhus",
+                "Vårdcentral",
+                "Högskola",
+                "Ishall",
+                "Järnvägsstation",
+                "Kommunhus",
+                "Kriminalvårdsanstalt",
+                "Kulturbyggnad",
+                "Multiarena",
+                "Polisstation",
+                "Ridhus",
+                "Samfund",
+                "Sjukhus",
+                "Skola",
+                "Sporthall",
+                "Universitet",
+                "Ospecificerad"
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ",
+        "andamal"
+      ]
+    },
+    "ovrigbyggnad": {
+      "title": "Övrigt byggnadsändamål",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/byggnadsandamal"
+        },
+        {
+          "properties": {
+            "typ": {
+              "const": "OvrigByggnad"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "typ"
+      ]
+    },
+    "skyddsrum": {
+      "title": "Skyddsrum",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/utbytesobjekt"
+        },
+        {
+          "properties": {
+            "identitet": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "identitet"
+      ]
+    },
+    "entre": {
+      "title": "Entré",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/utbytesobjekt"
+        },
+        {
+          "properties": {
+            "objektstatus": {
+              "$ref": "#/$defs/objektstatus"
+            },
+            "hiss": {
+              "type": "string",
+              "enum": [
+                "Ja",
+                "Nej",
+                "Uppgift saknas"
+              ]
+            },
+            "entretyp": {
+              "type": "string",
+              "enum": [
+                "Bostadsadress",
+                "Bostadsadress med registrerad lägenhet",
+                "Butiksadress",
+                "Besöksadress",
+                "Leveransadress",
+                "Uppgift saknas"
+              ]
+            },
+            "adressplats": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lagenhet": {
+              "type": "array",
+              "description": "Detta fält levereras endast vid nedladdning",
+              "items": {
+                "$ref": "#/$defs/lagenhet"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "objektstatus",
+        "hiss",
+        "entretyp"
+      ]
+    },
+    "lagenhet": {
+      "title": "Lägenhet",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/utbytesobjekt"
+        },
+        {
+          "properties": {
+            "lagenhetsnummer": {
+              "type": "string"
+            },
+            "beslutsdatumForLagenhetsnummer": {
+              "type": "string",
+              "format": "date"
+            },
+            "underrattelsedatumForLagenhetsnummer": {
+              "type": "string",
+              "format": "date"
+            },
+            "antalRum": {
+              "type": "integer"
+            },
+            "bostadsarea": {
+              "type": "number"
+            },
+            "lagenhetskategori": {
+              "type": "string",
+              "enum": [
+                "Vanlig bostadslägenhet",
+                "Specialbostad för äldre eller funktionshindrade",
+                "Studentbostad",
+                "Övrig specialbostad",
+                "Uppgift saknas"
+              ]
+            },
+            "kokstyp": {
+              "type": "string",
+              "enum": [
+                "Kök",
+                "Kokvrå",
+                "Kokskåp",
+                "Köksutrustning saknas",
+                "Uppgift saknas"
+              ]
+            },
+            "gemensamtKok": {
+              "type": "string",
+              "enum": [
+                "Ja",
+                "Nej",
+                "Uppgift saknas"
+              ]
+            },
+            "insamlingssatt": {
+              "type": "string",
+              "enum": [
+                "On-lineregistrering",
+                "Satsvis laddning från fil",
+                "Skannad blankett",
+                "Annan uppgiftslämning",
+                "Uppläggning från handläggningssystem",
+                "Webbformulär",
+                "Uppläggning från register",
+                "Uppgift saknas"
+              ]
+            },
+            "objektstatus": {
+              "$ref": "#/$defs/objektstatus"
+            },
+            "fastighetsreferens": {
+              "$ref": "#/$defs/fastighetsreferens"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "byggnadsdel": {
+      "title": "Byggnadsdel",
+      "type": "object",
+      "properties": {
+        "insamlingslage": {
+          "type": "string",
+          "enum": [
+            "Ospecificerad",
+            "Fasad",
+            "Takkant",
+            "Illustrativt läge"
+          ]
+        },
+        "byggnadsyta": {
+          "type": "object",
+          "properties": {
+            "lagesnoggrannhetPlan": {
+              "$ref": "#/$defs/lagesnoggrannhet"
+            },
+            "lagesnoggrannhetHojd": {
+              "$ref": "#/$defs/lagesnoggrannhet"
+            },
+            "koordinatsystemPlan": {
+              "type": "string"
+            },
+            "koordinatsystemHojd": {
+              "type": "string"
+            },
+            "yta": {
+              "$ref": "https://namespace.lantmateriet.se/distribution/produkter/geojson/v1/geojson-1.2.json#/$defs/geometry"
+            }
+          },
+          "required": [
+            "lagesnoggrannhetPlan",
+            "lagesnoggrannhetHojd",
+            "koordinatsystemPlan",
+            "koordinatsystemHojd",
+            "yta"
+          ]
+        }
+      },
+      "required": [
+        "insamlingslage",
+        "byggnadsyta"
+      ],
+      "additionalProperties": false
+    },
+    "fastighetsreferens": {
+      "title": "Fastighetsreferens",
+      "type": "object",
+      "properties": {
+        "objektidentitet": {
+          "type": "string"
+        },
+        "beteckning": {
+          "description": "Detta fält levereras endast vid direktåtkomst."
+        }
+      },
+      "required": ["objektidentitet"],
+      "additionalProperties": false
+    },
+    "registerenhetsreferens": {
+      "title": "Registerenhetsreferens",
+      "type": "object",
+      "properties": {
+        "objektidentitet": {
+          "type": "string"
+        },
+        "beteckning": {
+          "description": "Detta fält levereras endast vid direktåtkomst.",
+          "type": "string"
+        },
+        "typ": {
+          "description": "Detta fält levereras endast vid direktåtkomst.",
+          "type": "string",
+          "enum": [
+            "Fastighet",
+            "Samfällighet"
+          ]
+        }
+      },
+      "required": [
+        "objektidentitet"
+      ],
+      "additionalProperties": false
+    },
+    "lagesnoggrannhet": {
+      "title": "Lägesnoggrannhet",
+      "type": "object",
+      "properties": {
+        "utvarderingsmetod": {
+          "type": "string",
+          "enum": [
+            "Indirekt mätmetod",
+            "Okänd"
+          ]
+        },
+        "ingenInformation": {
+          "const": "Ja"
+        },
+        "resultat": {
+          "type": "object",
+          "properties": {
+            "statistiskMetod": {
+              "const": "Medelfel"
+            },
+            "varde": {
+              "type": "number"
+            },
+            "vardeenhet": {
+              "const": "Meter"
+            }
+          },
+          "required": [
+            "statistiskMetod",
+            "varde",
+            "vardeenhet"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "objektstatus": {
+      "title": "Objektstatus",
+      "type": "string",
+      "enum": [
+        "Planerad",
+        "Gällande under utredning",
+        "Gällande",
+        "Avregistrerad"
+      ]
+    },
+    "utbytesobjekt": {
+      "title": "Utbytesobjekt",
+      "description": "Abstrakt samling med basattribut.",
+      "type": "object",
+      "properties": {
+        "objektidentitet": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Globalt unik identitet för utbytesobjekt."
+        },
+        "objektversion": {
+          "type": "integer",
+          "description": "Anger vilken version objektet har."
+        },
+        "versionGiltigFran": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Anger att en viss version börjar gälla och används enbart för att hålla reda på versioner (avser ej informationens giltighet och beslutsdatum)."
+        }
+      },
+      "required": [
+        "objektidentitet",
+        "objektversion"
+      ]
+    }
+  }
+}

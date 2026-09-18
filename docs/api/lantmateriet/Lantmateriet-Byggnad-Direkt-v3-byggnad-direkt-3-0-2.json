@@ -1,0 +1,280 @@
+{
+  "type" : "FeatureCollection",
+  "crs" : {
+    "type" : "name",
+    "properties" : {
+      "name" : "urn:ogc:def:crs:EPSG::3006"
+    }
+  },
+  "bbox" : [
+    22.5,
+    22.5,
+    39.0,
+    39.0
+  ],
+  "features" : [
+    {
+      "type" : "Feature",
+      "id" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+      "bbox" : [
+        22.5,
+        22.5,
+        39.0,
+        39.0
+      ],
+      "geometry" : null,
+      "properties" : {
+        "objektidentitet" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+        "objektstatus" : "Gällande",
+        "byggnadsattribut" : {
+          "objektidentitet" : "39722cbb-f8b9-404b-a045-c5e6175f1001",
+          "objektversion" : 3,
+          "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+          "husnummer" : 3,
+          "nybyggnadsar" : 3,
+          "undantagenFranAdressattning" : true,
+          "huvudbyggnad" : true,
+          "tillbyggnadsar" : 3,
+          "ofriGrund" : true,
+          "byggnadsservitut" : true
+        },
+        "byggnadsanmarkning" : [
+          {
+            "anmarkningstyp" : "Belägen på oidentifierat område",
+            "anmarkningstext" : "anmarkningstext3"
+          },
+          {
+            "anmarkningstyp" : "Belägen på oidentifierat område",
+            "anmarkningstext" : "anmarkningstext4"
+          }
+        ],
+        "byggnadsnamn" : [
+          {
+            "ortid" : "ortid3",
+            "namn" : "namn3",
+            "namntyp" : "Huvudnamn topografi"
+          },
+          {
+            "ortid" : "ortid4",
+            "namn" : "namn4",
+            "namntyp" : "Övrigt namn topografi"
+          }
+        ],
+        "byggnadsandamal" : [
+          {
+            "typ" : "Bostad",
+            "osakertAndamal" : true,
+            "huvudandamal" : true,
+            "andamal" : "Småhus radhus",
+            "totalBoarea" : 3
+          },
+          {
+            "typ" : "Ekonomibyggnad",
+            "osakertAndamal" : false,
+            "huvudandamal" : false
+          },
+          {
+            "typ" : "Komplementbyggnad",
+            "osakertAndamal" : true,
+            "huvudandamal" : true
+          },
+          {
+            "typ" : "OvrigByggnad",
+            "osakertAndamal" : false,
+            "huvudandamal" : false
+          },
+          {
+            "typ" : "Verksamhet",
+            "osakertAndamal" : true,
+            "huvudandamal" : true
+          }
+        ],
+        "skyddsrum" : [
+          {
+            "objektidentitet" : "4c9326bb-9805-408f-a088-2c12eae724ce",
+            "objektversion" : 3,
+            "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+            "identitet" : "identitet3"
+          },
+          {
+            "objektidentitet" : "ac3809bb-b87f-40e8-a0d7-30eb0d948bcf",
+            "objektversion" : 4,
+            "versionGiltigFran" : "2067-03-03T16:09:32.456+01:00",
+            "identitet" : "identitet4"
+          }
+        ],
+        "entre" : [
+          {
+            "objektidentitet" : "4541daba-b8dc-400f-a0ee-6a46aada2f38",
+            "objektversion" : 4,
+            "versionGiltigFran" : "2067-03-03T16:09:32.456+01:00",
+            "objektstatus" : "Avregistrerad",
+            "hiss" : "Ja",
+            "entretyp" : "Besöksadress",
+            "adressplats" : "ac3809bb-b87f-40e8-a0d7-30eb0d948bcf"
+          },
+          {
+            "objektidentitet" : "bf5903bb-58cb-402d-a01a-9816e01ca09c",
+            "objektversion" : 3,
+            "versionGiltigFran" : "2056-10-22T23:58:21.345+02:00",
+            "objektstatus" : "Gällande under utredning",
+            "hiss" : "Uppgift saknas",
+            "entretyp" : "Butiksadress",
+            "adressplats" : "4c9326bb-9805-408f-a088-2c12eae724ce"
+          }
+        ],
+        "byggnadsdel" : [
+          {
+            "insamlingslage" : "Takkant",
+            "byggnadsyta" : {
+              "lagesnoggrannhetPlan" : {
+                "utvarderingsmetod" : "Indirekt mätmetod",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 6.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "lagesnoggrannhetHojd" : {
+                "utvarderingsmetod" : "Indirekt mätmetod",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 6.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "koordinatsystemPlan" : "SWEREF 99 TM",
+              "koordinatsystemHojd" : "RH 2000",
+              "yta" : {
+                "coordinates" : [
+                  [
+                    [
+                      [
+                        27.5,
+                        22.5,
+                        1.0
+                      ],
+                      [
+                        27.5,
+                        27.5,
+                        1.0
+                      ],
+                      [
+                        22.5,
+                        27.5,
+                        1.0
+                      ],
+                      [
+                        22.5,
+                        22.5,
+                        1.0
+                      ],
+                      [
+                        27.5,
+                        22.5,
+                        1.0
+                      ]
+                    ]
+                  ]
+                ],
+                "type" : "MultiPolygon"
+              }
+            }
+          },
+          {
+            "insamlingslage" : "Illustrativt läge",
+            "byggnadsyta" : {
+              "lagesnoggrannhetPlan" : {
+                "utvarderingsmetod" : "Okänd",
+                "ingenInformation" : "Ja",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 7.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "lagesnoggrannhetHojd" : {
+                "utvarderingsmetod" : "Okänd",
+                "ingenInformation" : "Ja",
+                "resultat" : {
+                  "statistiskMetod" : "Medelfel",
+                  "varde" : 7.0,
+                  "vardeenhet" : "Meter"
+                }
+              },
+              "koordinatsystemPlan" : "SWEREF 99 TM",
+              "koordinatsystemHojd" : "RH 2000",
+              "yta" : {
+                "coordinates" : [
+                  [
+                    [
+                      [
+                        39.0,
+                        33.0,
+                        1.0
+                      ],
+                      [
+                        39.0,
+                        39.0,
+                        1.0
+                      ],
+                      [
+                        33.0,
+                        39.0,
+                        1.0
+                      ],
+                      [
+                        33.0,
+                        33.0,
+                        1.0
+                      ],
+                      [
+                        39.0,
+                        33.0,
+                        1.0
+                      ]
+                    ]
+                  ]
+                ],
+                "type" : "MultiPolygon"
+              }
+            }
+          }
+        ],
+        "tillhor" : {
+          "registerenhetsreferens" : {
+            "objektidentitet" : "8d4861bb-5911-40df-a0ea-2360a68f57cb",
+            "beteckning" : "beteckning4",
+            "typ" : "Samfällighet"
+          }
+        },
+        "liggerPa" : {
+          "registerenhetsreferens" : {
+            "objektidentitet" : "54e572bb-792e-4010-a022-eedd2bf51964",
+            "beteckning" : "beteckning4",
+            "typ" : "Samfällighet"
+          }
+        },
+        "berorsAv" : {
+          "registerenhetsreferens" : [
+            {
+              "objektidentitet" : "67066dbb-197a-4055-a065-5509ff7d2e31",
+              "beteckning" : "beteckning4",
+              "typ" : "Samfällighet"
+            },
+            {
+              "objektidentitet" : "c7ab4fbb-38f4-40ad-a0b3-59e2212a9532",
+              "beteckning" : "beteckning5",
+              "typ" : "Fastighet"
+            },
+            {
+              "objektidentitet" : "dacc49bb-d83f-40f2-a0f6-c00df5b2a9ff",
+              "beteckning" : "beteckning6",
+              "typ" : "Samfällighet"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

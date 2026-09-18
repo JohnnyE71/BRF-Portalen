@@ -59,11 +59,15 @@ function extractEmail(input: GenericExtractionInput): string | null {
     l.href.toLowerCase().startsWith('mailto:'),
   );
   if (mailtoLink) {
-    return mailtoLink.href.slice('mailto:'.length).split('?')[0].trim();
+    return decodeMailtoValue(
+      mailtoLink.href.slice('mailto:'.length).split('?')[0].trim(),
+    ).trim();
   }
+  // BRF-048 DEL 9: samma toppdomän-fix som ALL_EMAILS_PATTERN nedan - se
+  // dess kommentar för den fullständiga motiveringen.
   const match = firstMatch(
     input.pageText,
-    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}/,
   );
   return match ? match[0] : null;
 }
@@ -220,6 +224,101 @@ function extractDocumentLinks(links: PageLink[]): {
     if (annualReportLink && bylawsLink) break;
   }
   return { annualReportLink, bylawsLink };
+}
+
+// ---------------------------------------------------------------------
+// BRF-021C DEL 8/9: till skillnad från extractEmail/extractPhone ovan (som
+// bara returnerar den FÖRSTA träffen för ExternalSourceFinding, oförändrat)
+// behöver kontaktkategoriseringen ALLA distinkta adresser/nummer på sidan,
+// var och en med sin egen "närliggande text" (blockets label/text) för att
+// board-contact.service.ts ska kunna klassificera var och en individuellt
+// (GENERAL/ROLE/PERSON, se contact-classification.ts). Nya, fristående
+// funktioner - extractEmail/extractPhone/extractGenericFields RÖRS INTE.
+// ---------------------------------------------------------------------
+
+export interface ContactPointCandidate {
+  value: string;
+  /** Block-label/text där värdet hittades - `null` för en mailto:/tel:-länk utanför ett igenkänt block. Används för ROLE-klassificering av telefonnummer (contact-classification.ts). */
+  nearbyText: string | null;
+}
+
+// BRF-048 DEL 9: toppdomänen begränsad till GEMENA bokstäver - se
+// board-contact-extractor.ts's CO_LOCATED_EMAIL_PATTERN-kommentar för den
+// fullständiga motiveringen (samma bekräftade artefakt, samma fix,
+// dupliceras här av samma medvetna skäl som redan gäller för det mönstret).
+const ALL_EMAILS_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}/g;
+const ALL_PHONES_PATTERN = /\b0\d{1,3}[-\s]?\d{2,3}[-\s]?\d{2}[-\s]?\d{2}\b/g;
+
+/**
+ * En mailto:-länk är URL-kodad (t.ex. ett felformulerat källattribut kan
+ * ge en bokstavlig "%20" i hrefen) - `decodeURIComponent` normaliserar
+ * detta till det faktiska tecknet innan värdet sparas. BRF-048 DEL 9: en
+ * verklig, bekräftad artefakt hittades i en 80-BRF-kontrollerad
+ * discoverykörning ("%20info@brfgrevegarden.se", "%20thomas.gradstedt@...")
+ * - `decodeURIComponent` faller tillbaka till råvärdet vid en trasig
+ * kodning (aldrig en krasch, aldrig en gissning).
+ */
+function decodeMailtoValue(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** Alla DISTINKTA (case-okänslig) e-postadresser på sidan - mailto:-länkar och blocktext. */
+export function extractAllEmails(
+  input: GenericExtractionInput,
+): ContactPointCandidate[] {
+  const found = new Map<string, ContactPointCandidate>();
+
+  for (const link of input.links) {
+    if (!link.href.toLowerCase().startsWith('mailto:')) continue;
+    const value = decodeMailtoValue(
+      link.href.slice('mailto:'.length).split('?')[0].trim(),
+    ).trim();
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (!found.has(key))
+      found.set(key, { value, nearbyText: link.text || null });
+  }
+
+  for (const block of input.blocks) {
+    const matches = block.text.match(ALL_EMAILS_PATTERN) ?? [];
+    for (const value of matches) {
+      const key = value.toLowerCase();
+      if (!found.has(key)) {
+        found.set(key, { value, nearbyText: block.label ?? block.text });
+      }
+    }
+  }
+
+  return [...found.values()];
+}
+
+/** Alla DISTINKTA telefonnummer på sidan - tel:-länkar och blocktext, samma princip som extractAllEmails. */
+export function extractAllPhones(
+  input: GenericExtractionInput,
+): ContactPointCandidate[] {
+  const found = new Map<string, ContactPointCandidate>();
+
+  for (const link of input.links) {
+    if (!link.href.toLowerCase().startsWith('tel:')) continue;
+    const value = link.href.slice('tel:'.length).trim();
+    if (!value) continue;
+    if (!found.has(value)) found.set(value, { value, nearbyText: null });
+  }
+
+  for (const block of input.blocks) {
+    const matches = block.text.match(ALL_PHONES_PATTERN) ?? [];
+    for (const value of matches) {
+      if (!found.has(value)) {
+        found.set(value, { value, nearbyText: block.label ?? block.text });
+      }
+    }
+  }
+
+  return [...found.values()];
 }
 
 export function extractGenericFields(

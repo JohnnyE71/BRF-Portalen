@@ -5,6 +5,12 @@ interface FakeResponse {
   html?: string;
   contentType?: string;
   statusCode?: number;
+  // BRF-067: stödjer nya scenarier - ett rått binärt/PDF-liknande svar
+  // (bodyBytes, används av magic-bytes-testerna), en Content-Disposition-
+  // header, och en avvikande finalUrl (redirect-simulering, DEL 8).
+  contentDisposition?: string;
+  bodyBytes?: Buffer;
+  finalUrl?: string;
 }
 
 /**
@@ -30,15 +36,19 @@ class FakeSafeHttpClient {
       );
     }
     const isPdf = (response.contentType ?? '').startsWith('application/pdf');
+    const headers: Record<string, string> = {
+      'content-type':
+        response.contentType ?? (isPdf ? 'application/pdf' : 'text/html'),
+    };
+    if (response.contentDisposition) {
+      headers['content-disposition'] = response.contentDisposition;
+    }
     return Promise.resolve({
-      finalUrl: url,
+      finalUrl: response.finalUrl ?? url,
       statusCode: response.statusCode ?? 200,
-      headers: {
-        'content-type':
-          response.contentType ?? (isPdf ? 'application/pdf' : 'text/html'),
-      },
-      body: Buffer.from(response.html ?? ''),
-      redirectCount: 0,
+      headers,
+      body: response.bodyBytes ?? Buffer.from(response.html ?? ''),
+      redirectCount: response.finalUrl && response.finalUrl !== url ? 1 : 0,
     });
   }
 }
@@ -229,5 +239,204 @@ describe('BrfWebsiteProvider (BRF-020A DEL 4/11: kontrollerad crawl av en verifi
 
     expect(candidates).toEqual([]);
     expect(client.fetchedUrls).toEqual([]);
+  });
+
+  describe('BRF-067: PDF-detektion via Content-Type (CMS-nedladdningslänkar utan .pdf i URL:en)', () => {
+    it('DEL 11: en länk vars URL INTE slutar på .pdf men vars svar har Content-Type: application/pdf ger en PDF-kandidat', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/4501?tmstv=123">Årsredovisning 2024</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/4501?tmstv=123',
+          { contentType: 'application/pdf' },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].url).toBe(
+        'https://example-brf.invalid/download/4501?tmstv=123',
+      );
+      expect(candidates[0].suggestedDocumentType).toBe('ANNUAL_REPORT');
+      expect(candidates[0].suggestedFiscalYear).toBe(2024);
+    });
+
+    it('DEL 12: en /download/-URL som faktiskt svarar med text/html ska INTE räknas som PDF bara för att URL:en innehåller "download"', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/4501?tmstv=123">Årsredovisning 2024</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/4501?tmstv=123',
+          {
+            contentType: 'text/html',
+            html: `<html><body>Ingen relevant länk här.</body></html>`,
+          },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(0);
+    });
+
+    it('DEL 13: application/octet-stream MED en Content-Disposition som avslöjar ett .pdf-filnamn ger en PDF-kandidat', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/9?id=abc">Årsredovisning 2023</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/9?id=abc',
+          {
+            contentType: 'application/octet-stream',
+            contentDisposition:
+              'attachment; filename="arsredovisning-2023.pdf"',
+            bodyBytes: Buffer.from('%PDF-1.4 ...'),
+          },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].url).toBe(
+        'https://example-brf.invalid/download/9?id=abc',
+      );
+    });
+
+    it('DEL 14: application/octet-stream UTAN PDF-filnamn i Content-Disposition och UTAN PDF-magic-bytes ska INTE ge en automatisk PDF-kandidat', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/9?id=abc">Årsredovisning 2023</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/9?id=abc',
+          {
+            contentType: 'application/octet-stream',
+            bodyBytes: Buffer.from('inte en pdf, bara binärt strunt'),
+          },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(0);
+    });
+
+    it('DEL 13b: application/octet-stream UTAN Content-Disposition men MED PDF-magic-bytes (%PDF-) ger en PDF-kandidat (sista utväg)', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/9?id=abc">Årsredovisning 2023</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/9?id=abc',
+          {
+            contentType: 'application/octet-stream',
+            bodyBytes: Buffer.from('%PDF-1.4 rått pdf-innehåll'),
+          },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(1);
+    });
+
+    it('DEL 8: en CMS-PDF som nås via en redirect pekar på den LÖSTA (slutgiltiga) URL:en men bevarar sourcePageUrl och nämner originallänken i notes (ingen provenance-överskrivning)', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/77">Årsredovisning 2022</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/77',
+          {
+            contentType: 'application/pdf',
+            finalUrl:
+              'https://cdn.example-brf.invalid/files/arsredovisning-2022.pdf',
+          },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(1);
+      // Kandidatens url pekar på den faktiska, löstA platsen för PDF-
+      // innehållet (dit ett senare importsteg verkligen ska hämta filen
+      // från) - MEN sourcePageUrl (varifrån länken hittades) skrivs aldrig
+      // över, och originallänken bevaras additivt i notes.
+      expect(candidates[0].url).toBe(
+        'https://cdn.example-brf.invalid/files/arsredovisning-2022.pdf',
+      );
+      expect(candidates[0].sourcePageUrl).toBe('https://example-brf.invalid/');
+      expect(candidates[0].notes).toContain(
+        'https://example-brf.invalid/download/77',
+      );
+      expect(candidates[0].notes).toContain(
+        'https://cdn.example-brf.invalid/files/arsredovisning-2022.pdf',
+      );
+    });
+
+    it('DEL 7: robots.txt fortsätter blockera en nedladdningssökväg fullt ut - Content-Type-logiken kringgår den ALDRIG', async () => {
+      const responses = new Map<string, FakeResponse>([
+        [
+          'https://example-brf.invalid/robots.txt',
+          {
+            contentType: 'text/plain',
+            html: 'User-agent: *\nDisallow: /download/\n',
+          },
+        ],
+        [
+          'https://example-brf.invalid/',
+          {
+            html: `<html><body><a href="/download/4501?tmstv=123">Årsredovisning 2024</a></body></html>`,
+          },
+        ],
+        [
+          'https://example-brf.invalid/download/4501?tmstv=123',
+          { contentType: 'application/pdf' },
+        ],
+      ]);
+      const client = new FakeSafeHttpClient(responses);
+      const provider = new BrfWebsiteProvider(client);
+
+      const candidates = await provider.discover(brf());
+
+      expect(candidates).toHaveLength(0);
+      expect(client.fetchedUrls).not.toContain(
+        'https://example-brf.invalid/download/4501?tmstv=123',
+      );
+    });
   });
 });

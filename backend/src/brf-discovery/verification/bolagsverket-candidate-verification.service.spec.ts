@@ -213,6 +213,80 @@ describe('BolagsverketCandidateVerificationService (BRF-019E)', () => {
     expect(result.nameConflict).toBe(true);
   });
 
+  it('BRF-055B DEL 7: VERIFIED_BRF sparar Bolagsverkets registrerade korrespondensadress (street/postalCode/postalCity/careOf)', async () => {
+    const getOrganisation = jest.fn().mockResolvedValue(
+      org({
+        street: 'Box 24016',
+        postalCode: '40022',
+        postalCity: 'GÖTEBORG',
+        careOf: 'c/o Bredablick Förvaltning',
+      }),
+    );
+    const service = new BolagsverketCandidateVerificationService(
+      { getOrganisation },
+      config,
+    );
+    const result = await service.verify(record());
+    expect(result.outcome).toBe('VERIFIED_BRF');
+    expect(result.bolagsverketStreet).toBe('Box 24016');
+    expect(result.bolagsverketPostalCode).toBe('40022');
+    expect(result.bolagsverketPostalCity).toBe('GÖTEBORG');
+    expect(result.bolagsverketCareOf).toBe('c/o Bredablick Förvaltning');
+  });
+
+  it('BRF-055B DEL 7: NOT_BRF sparar också adressfälten (samma framgångsgren som VERIFIED_BRF)', async () => {
+    const getOrganisation = jest.fn().mockResolvedValue(
+      org({
+        raw: { organisationsform: { kod: 'EK' } },
+        street: 'Storgatan 1',
+        postalCode: '43100',
+        postalCity: 'MÖLNDAL',
+      }),
+    );
+    const service = new BolagsverketCandidateVerificationService(
+      { getOrganisation },
+      config,
+    );
+    const result = await service.verify(record());
+    expect(result.outcome).toBe('NOT_BRF');
+    expect(result.bolagsverketStreet).toBe('Storgatan 1');
+    expect(result.bolagsverketPostalCity).toBe('MÖLNDAL');
+  });
+
+  it('BRF-055B DEL 7: NOT_FOUND/LOOKUP_ERROR/NOT_VERIFIABLE lämnar samtliga adressfält null (ingen data att spara)', async () => {
+    const notFoundService = new BolagsverketCandidateVerificationService(
+      {
+        getOrganisation: jest
+          .fn()
+          .mockRejectedValue(new BolagsverketApiError('NOT_FOUND', 'x')),
+      },
+      config,
+    );
+    const notFoundResult = await notFoundService.verify(record());
+    expect(notFoundResult.outcome).toBe('NOT_FOUND');
+    expect(notFoundResult.bolagsverketStreet).toBeNull();
+    expect(notFoundResult.bolagsverketPostalCode).toBeNull();
+    expect(notFoundResult.bolagsverketPostalCity).toBeNull();
+    expect(notFoundResult.bolagsverketCareOf).toBeNull();
+
+    const notVerifiableService = new BolagsverketCandidateVerificationService(
+      { getOrganisation: jest.fn() },
+      config,
+    );
+    const notVerifiableResult = await notVerifiableService.verify(
+      record({ organisationNumber: null }),
+    );
+    expect(notVerifiableResult.bolagsverketPostalCity).toBeNull();
+
+    const lookupErrorService = new BolagsverketCandidateVerificationService(
+      null,
+      null,
+    );
+    const lookupErrorResult = await lookupErrorService.verify(record());
+    expect(lookupErrorResult.outcome).toBe('LOOKUP_ERROR');
+    expect(lookupErrorResult.bolagsverketCareOf).toBeNull();
+  });
+
   it('BRF-prefixvariation flaggas INTE som nameConflict', async () => {
     const getOrganisation = jest
       .fn()

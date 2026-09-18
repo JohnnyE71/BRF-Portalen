@@ -8,9 +8,13 @@ import {
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
   DocumentItem,
+  DocumentManagementCompany,
+  DocumentManagementType,
   DocumentSortField,
   DocumentStatus,
   DocumentType,
+  MANAGING_AGENT_FILTER_OPTIONS,
+  ManagingAgentFilterValue,
   SearchTextHit,
   SortOrder,
   fetchBrfs,
@@ -19,6 +23,7 @@ import {
   searchDocumentText,
 } from "@/lib/api";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
+import { DocumentImportBatchPanel } from "@/components/DocumentImportBatchPanel";
 
 const PAGE_SIZE = 25;
 const DOCUMENT_TYPE_OPTIONS: DocumentType[] = ["ANNUAL_REPORT", "ECONOMIC_PLAN", "BYLAWS", "AGREEMENT", "OTHER"];
@@ -38,6 +43,72 @@ const COLUMNS: { field: DocumentSortField; label: string }[] = [
   { field: "status", label: "Textstatus" },
   { field: "uploadedAt", label: "Uppladdad" },
 ];
+
+// BRF-041A DEL 7: samma sex hinkar som backendens allowlist, plus "Alla".
+const MANAGING_AGENT_FILTER_LABELS: Record<ManagingAgentFilterValue, string> = {
+  HSB: "HSB",
+  Nabo: "Nabo",
+  Riksbyggen: "Riksbyggen",
+  SBC: "SBC",
+  OTHER: "Övriga",
+  UNKNOWN: "Ej identifierad",
+};
+
+// DEL 6: "Nabo (ek.) · HSB (tekn.)" - BOTH/UNKNOWN får ingen suffix (redan
+// det "fullständiga"/okvalificerade fallet, inget att disambiguera).
+const MANAGEMENT_TYPE_SUFFIX: Record<DocumentManagementType, string> = {
+  ECONOMIC: " (ek.)",
+  TECHNICAL: " (tekn.)",
+  BOTH: "",
+  UNKNOWN: "",
+};
+
+// BRF-041B DEL 17: diskret, kort etikett bredvid namnet - "Applicerad" vinner
+// om båda vore sanna (det är det mest slutgiltiga tillståndet), annars
+// visas granskningsstatus bara när den skiljer sig från "ogranskat" (ingen
+// anledning att skriva ut "Ogranskad" på varenda ej granskad rad, det är
+// redan default-läget).
+function managementStatusLabel(c: DocumentManagementCompany): string | null {
+  if (c.applied) return "Applicerad";
+  switch (c.verificationStatus) {
+    case "VERIFIED":
+      return "Godkänd";
+    case "CORRECTED":
+      return "Korrigerad";
+    case "REJECTED":
+      return "Avvisad";
+    default:
+      return null;
+  }
+}
+
+function ManagementCompaniesCell({ documentId, companies }: { documentId: string; companies: DocumentManagementCompany[] }) {
+  if (companies.length === 0) {
+    return <span className="text-slate-400">Ej identifierad</span>;
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-x-1">
+      {companies.map((c, i) => {
+        const statusLabel = managementStatusLabel(c);
+        return (
+          <span key={c.findingId}>
+            {i > 0 && <span className="text-slate-300"> · </span>}
+            <Link
+              href={`/documents/${documentId}?page=${c.pageNumber}`}
+              target="_blank"
+              title={`Källa: sida ${c.pageNumber} - "${c.excerpt}"`}
+              className="text-slate-700 hover:text-blue-600 hover:underline"
+            >
+              {c.name}
+              {MANAGEMENT_TYPE_SUFFIX[c.managementType]}
+            </Link>
+            {statusLabel && <span className="text-[11px] text-slate-400"> / {statusLabel}</span>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 function SortIcon({ direction }: { direction: SortOrder | null }) {
   return (
@@ -80,7 +151,7 @@ function formatDateTime(value: string): string {
 
 export default function DocumentsPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-8 py-8 text-sm text-slate-500">Laddar…</div>}>
+    <Suspense fallback={<div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8 text-sm text-slate-500">Laddar…</div>}>
       <DocumentsPageContent />
     </Suspense>
   );
@@ -103,6 +174,7 @@ function DocumentsPageContent() {
   const [documentType, setDocumentType] = useState(searchParams.get("documentType") ?? "");
   const [status, setStatus] = useState(searchParams.get("status") ?? "");
   const [fiscalYear, setFiscalYear] = useState("");
+  const [managingAgent, setManagingAgent] = useState(searchParams.get("managingAgent") ?? "");
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<DocumentSortField>("uploadedAt");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
@@ -113,6 +185,9 @@ function DocumentsPageContent() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // BRF-053: en avslutad dokumentimportkörning ska synas i registret utan
+  // manuell omladdning - se DocumentImportBatchPanel.onCompleted nedan.
+  const [documentsRefreshToken, setDocumentsRefreshToken] = useState(0);
 
   useEffect(() => {
     fetchBrfs({ pageSize: 250, sortBy: "name" }).then((res) => setBrfs(res.items)).catch(() => setBrfs([]));
@@ -166,6 +241,7 @@ function DocumentsPageContent() {
           documentType: (documentType as DocumentType) || undefined,
           status: (status as DocumentStatus) || undefined,
           fiscalYear: fiscalYear ? Number(fiscalYear) : undefined,
+          managingAgent: (managingAgent as ManagingAgentFilterValue) || undefined,
           page,
           pageSize: PAGE_SIZE,
           sortBy,
@@ -185,7 +261,7 @@ function DocumentsPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, brfId, documentType, status, fiscalYear, page, sortBy, sortOrder]);
+  }, [debouncedSearch, brfId, documentType, status, fiscalYear, managingAgent, page, sortBy, sortOrder, documentsRefreshToken]);
 
   function handleSort(field: DocumentSortField) {
     if (field === sortBy) {
@@ -200,11 +276,13 @@ function DocumentsPageContent() {
   const showingContentSearch = debouncedContentQuery.length > 0;
 
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Dokument</h1>
         <p className="mt-1 text-sm text-slate-500">Centralt dokumentregister över alla BRF:er</p>
       </header>
+
+      <DocumentImportBatchPanel onCompleted={() => setDocumentsRefreshToken((t) => t + 1)} />
 
       <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -302,6 +380,21 @@ function DocumentsPageContent() {
               placeholder="År"
               className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
+            <select
+              value={managingAgent}
+              onChange={(e) => {
+                setManagingAgent(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="">Alla förvaltare</option>
+              {MANAGING_AGENT_FILTER_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {MANAGING_AGENT_FILTER_LABELS[m]}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -316,20 +409,21 @@ function DocumentsPageContent() {
                       </button>
                     </th>
                   ))}
+                  <th className="px-4 py-3 font-medium">Förvaltare</th>
                   <th className="px-4 py-3 font-medium">Fil</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {error && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-red-600">
+                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-red-600">
                       {error}
                     </td>
                   </tr>
                 )}
                 {!error && !loading && items.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
+                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-slate-500">
                       Inga dokument matchade filtren.
                     </td>
                   </tr>
@@ -353,6 +447,9 @@ function DocumentsPageContent() {
                         <DocumentStatusBadge status={doc.status} />
                       </td>
                       <td className="px-4 py-3 text-slate-600">{formatDateTime(doc.uploadedAt)}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <ManagementCompaniesCell documentId={doc.id} companies={doc.managementCompanies} />
+                      </td>
                       <td className="px-4 py-3">
                         <a
                           href={getDocumentFileUrl(doc.id)}

@@ -3,3 +3,7 @@ node_modules
 .env
 
 /generated/prisma
+
+# BRF-021B2: lokal cache för Tesseract-språkdata (nedladdad vid första
+# OCR-körningen, se ocr-engine.ts) - ett stort binärt derivat, inte källkod.
+/.ocr-lang-cache

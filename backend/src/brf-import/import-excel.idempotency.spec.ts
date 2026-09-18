@@ -49,9 +49,24 @@ describe('BRF-import idempotens (integrationstest mot dev-databasen)', () => {
   }, 60000);
 
   it('skapar aldrig Supplier eller Agreement utifrån Excel-importen (e-postdomäner får inte tolkas som leverantörssignal)', async () => {
+    // BRF-025B: mätt som DELTA, inte ett absolut globalt antal - den delade
+    // dev-databasen kan redan innehålla legitima, mänskligt godkända
+    // Supplier/Agreement-rader från ANDRA funktioner (t.ex. BRF-025A/025B:s
+    // TV-/bredbandsgranskning). Ett absolut `toBe(0)` skulle ge falska
+    // negativ så fort NÅGON funktion legitimt skapat en enda sådan rad någon
+    // gång i databasens historik - det påståendet detta test faktiskt ska
+    // bevisa är att IMPORTEN specifikt inte skapar några, inte att databasen
+    // globalt är tom.
+    const supplierCountBefore = await prisma.supplier.count();
+    const agreementCountBefore = await prisma.agreement.count();
+    const agreementServiceCountBefore = await prisma.agreementService.count();
+
     await runBrfImport(prisma, { filePath, dryRun: false });
-    expect(await prisma.supplier.count()).toBe(0);
-    expect(await prisma.agreement.count()).toBe(0);
-    expect(await prisma.agreementService.count()).toBe(0);
+
+    expect(await prisma.supplier.count()).toBe(supplierCountBefore);
+    expect(await prisma.agreement.count()).toBe(agreementCountBefore);
+    expect(await prisma.agreementService.count()).toBe(
+      agreementServiceCountBefore,
+    );
   }, 60000);
 });

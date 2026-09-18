@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SvenskBrfPopulationProvider } from './providers/svenskbrf-population.provider';
+import type { PopulationFetchResult } from './providers/population-provider.interface';
 import {
   matchAgainstExistingBrf,
   ExistingBrfLookup,
@@ -26,6 +27,8 @@ import { DiscoveryScopeAuthorizationService } from './discovery-scope-authorizat
 import { classifyScope } from './scope-classification';
 import type { DiscoveryScopeStatus } from './discovery-scope-authorization.service';
 import {
+  BrfPopulationDiscoveryRun,
+  BrfPopulationRunMode,
   BrfPopulationRunStatus,
   BrfPopulationSource,
   Prisma,
@@ -37,34 +40,102 @@ import {
 // service.ts). Partille och Mölndal, som redan var explicit godkända, är
 // backfyllda dit (se migrationen 20260820070001 samt DOKUMENTATION.md).
 
-// BRF-019H DEL 4: preview är fortfarande READ-ONLY och skriver ingenting -
-// detta begränsar bara hur många enskilda kandidatrader som skickas TILLBAKA
-// i HTTP-svaret (en stor kommun kan ha tusentals nya poster; summeringen
-// ovan, `newCandidateCount`, är alltid det FULLSTÄNDIGA, okapade antalet).
+// BRF-019J DEL 8: preview är fortfarande READ-ONLY och skriver ALDRIG en
+// BrfCandidate/Brf (verkställt av databastriggern från migrationen
+// 20260820090000) - detta begränsar bara hur många MATCH-samplerader som
+// PERSISTERAS för UI:t (en stor kommun kan ha tusentals nya poster;
+// `newCandidates`-räknaren på själva körningen är alltid det FULLSTÄNDIGA,
+// okapade antalet).
 const PREVIEW_DETAIL_LIMIT = 50;
 
-export interface PopulationPreviewCandidate {
-  name: string;
-  organisationNumber: string | null;
-  source: BrfPopulationSource;
-  matchResult: 'NEW' | 'EXACT_MATCH' | 'IDENTITY_CONFLICT';
-}
-
-export interface PopulationPreviewResult {
-  municipality: string;
-  // BRF-019I DEL 3/4/12: klassificering + aktiveringsstatus för sökområdet -
-  // preview kräver ALDRIG en authorization (§DEL 12), men VISAR alltid
-  // status så UI:t vet detta INNAN användaren försöker starta något.
-  scope: DiscoveryScopeStatus;
+export interface PreviewRunSummary {
+  id: string;
+  provider: BrfPopulationSource;
+  scopeType: string;
+  scopeValue: string;
+  municipalityCode: string | null;
+  municipalityName: string | null;
+  status: BrfPopulationRunStatus;
+  startedAt: Date;
+  completedAt: Date | null;
+  cancelRequestedAt: Date | null;
+  errorMessage: string | null;
   populationCount: number;
-  brfRecordCount: number;
   existingMatchCount: number;
   newCandidateCount: number;
   conflictCount: number;
-  // BRF-019H DEL 4: read-only detalj, ALDRIG persisterad - kapad till
-  // PREVIEW_DETAIL_LIMIT, se `newCandidateCount` för det fullständiga antalet.
-  newCandidates: PopulationPreviewCandidate[];
-  newCandidatesTruncated: boolean;
+  quality: {
+    catalogPagesFetched: number;
+    catalogEntriesFound: number;
+    detailPagesAttempted: number;
+    detailPagesSucceeded: number;
+    detailPagesFailed: number;
+    timeouts: number;
+    http404: number;
+    redirectFailures: number;
+    otherHttpErrors: number;
+    parseErrors: number;
+    duplicatesRemoved: number;
+    hubLinksExcluded: number;
+  };
+  // BRF-019J DEL 7: TEKNISK täckning av crawlen (detailPagesSucceeded /
+  // detailPagesAttempted) - INTE BRF-populationstäckning. `null` innan
+  // några detaljsidor ens försökts (undviker en missvisande 0%/100%).
+  technicalCoveragePercent: number | null;
+  // BRF-019J DEL 8: metadata för den persisterade sample-listan, se
+  // getPreviewItems() - `sampleCount`/`totalCount`/`sampleTruncated`.
+  sampleCount: number;
+  sampleTruncated: boolean;
+  // BRF-019I DEL 3/4/12: klassificering + aktiveringsstatus för sökområdet -
+  // preview kräver ALDRIG en authorization (§DEL 12/18), men VISAR alltid
+  // status så UI:t vet detta INNAN användaren försöker starta något.
+  scope: DiscoveryScopeStatus;
+}
+
+export interface PreviewItemsResponse {
+  runId: string;
+  matches: Array<{
+    name: string | null;
+    organisationNumber: string | null;
+    sourceUrl: string | null;
+    matchResult: string | null;
+  }>;
+  sampleCount: number;
+  totalCount: number;
+  sampleTruncated: boolean;
+  errorSamplesByCategory: Record<
+    string,
+    Array<{ sourceUrl: string | null; errorMessage: string | null }>
+  >;
+}
+
+function technicalCoveragePercent(
+  attempted: number,
+  succeeded: number,
+): number | null {
+  if (attempted === 0) return null;
+  return Math.round((succeeded / attempted) * 1000) / 10;
+}
+
+/**
+ * Buggfix (2026-08-20, Arvika-fyndet): innan detta skrevs en körning vars
+ * ALLRA FÖRSTA katalogsida misslyckades (t.ex. ett enskilt transient
+ * TIMEOUT som överlevde providerns omförsök, se
+ * svenskbrf-population.provider.ts) tyst som COMPLETED med
+ * `totalBrfRecords: 0` - OSKILJBART från en kommun som genuint saknar
+ * föreningar i källan. `catalogPagesFetched === 0` (INGEN katalogsida
+ * någonsin lyckades hämtas) TILLSAMMANS MED minst ett felprov är ett
+ * deterministiskt tecken på att crawlen aldrig kunde avgöra populationen
+ * - till skillnad från `catalogPagesFetched >= 1` med noll poster, som
+ * betyder att källan FAKTISKT tillfrågades och genuint saknade träffar.
+ */
+function describeCatalogFailure(
+  fetchResult: PopulationFetchResult,
+): string | null {
+  if (fetchResult.quality.catalogPagesFetched > 0) return null;
+  const firstError = fetchResult.errorSamples[0];
+  if (!firstError) return null;
+  return `Kunde inte hämta någon katalogsida för sökområdet - crawlen avbröts innan populationen kunde avgöras (${firstError.category}: ${firstError.message}, ${firstError.url}). Ingen population/kandidat kunde härledas - prova igen.`;
 }
 
 // BRF-019I DEL 16: samma svarsform som BRF-019H (bakåtkompatibel), men
@@ -171,41 +242,148 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
   }
 
   /**
-   * Read-only (§9/§26/§36) - hämtar VERKLIGA tal från källan men skriver
-   * ABSOLUT INGET till databasen (varken Run- eller Candidate-rader).
+   * BRF-019J DEL 4/10: en preview-run är ett riktigt, persistent jobb -
+   * samma run-modell/status-maskin/orphan recovery som DISCOVERY
+   * (mode=PREVIEW, se schemakommentaren). Returnerar OMEDELBART (PENDING);
+   * själva crawlen sker i bakgrunden (`void this.runPreviewInBackground`).
+   * Kräver ALDRIG en DiscoveryScopeAuthorization (§DEL 18: preview är och
+   * förblir lättare än skarp discovery) - och gör MEDVETET inga
+   * Bolagsverket-anrop (§DEL 18), till skillnad från execute() nedan.
    *
-   * BRF-019E: gör MEDVETET inga Bolagsverket-anrop (arkitekturbeslut - se
-   * slutrapporten). En multi-minuters Bolagsverket-verifiering hör hemma i
-   * den asynkrona /runs-körningen (execute()), inte i ett HTTP-request/
-   * response-anrop som riskerar att time:a ut. Den läsning-only-pilot §10
-   * efterfrågar körs istället via ett fristående CLI-skript
-   * (bolagsverket-verification/molndal-bolagsverket-verification.cli.ts)
-   * som återanvänder SAMMA BolagsverketCandidateVerificationService.
+   * §DEL 20: två samtidiga previews för SAMMA scope är inte tillåtet (samma
+   * policy som DISCOVERY, se start()) - en pågående PREVIEW blockerar
+   * ALDRIG en DISCOVERY-körning för samma scope eller vice versa, de är
+   * oberoende jobbköer trots att de delar tabell.
    */
-  async preview(municipality: string): Promise<PopulationPreviewResult> {
+  async startPreview(
+    municipality: string,
+  ): Promise<{ id: string; status: BrfPopulationRunStatus }> {
+    const active = await this.prisma.brfPopulationDiscoveryRun.findFirst({
+      where: {
+        mode: BrfPopulationRunMode.PREVIEW,
+        scopeValue: municipality,
+        status: {
+          in: [BrfPopulationRunStatus.PENDING, BrfPopulationRunStatus.RUNNING],
+        },
+      },
+    });
+    if (active) {
+      throw new ConflictException(
+        `En förhandsgranskning för "${municipality}" pågår redan (run ${active.id}).`,
+      );
+    }
+
+    const { scopeType, municipalityCode, municipalityName } =
+      await classifyScope(this.prisma, municipality);
+    const run = await this.prisma.brfPopulationDiscoveryRun.create({
+      data: {
+        source: this.provider.source,
+        mode: BrfPopulationRunMode.PREVIEW,
+        scopeType,
+        scopeValue: municipality,
+        municipalityCode,
+        municipalityName,
+      },
+    });
+
+    // Medvetet INTE `await` - se klasskommentaren. Fel fångas i sin helhet
+    // av runPreviewInBackground() (markerar körningen FAILED).
+    void this.runPreviewInBackground(run.id, municipality, municipalityName);
+
+    return { id: run.id, status: run.status };
+  }
+
+  private async runPreviewInBackground(
+    runId: string,
+    municipality: string,
+    municipalityName: string | null,
+  ): Promise<void> {
+    try {
+      await this.prisma.brfPopulationDiscoveryRun.update({
+        where: { id: runId },
+        data: { status: BrfPopulationRunStatus.RUNNING },
+      });
+      await this.executePreview(runId, municipality, municipalityName);
+    } catch (err) {
+      this.logger.error(
+        `Preview-run ${runId} misslyckades: ${(err as Error).message}`,
+        (err as Error).stack,
+      );
+      await this.prisma.brfPopulationDiscoveryRun.update({
+        where: { id: runId },
+        data: {
+          status: BrfPopulationRunStatus.FAILED,
+          completedAt: new Date(),
+          errorMessage: (err as Error).message,
+        },
+      });
+    }
+  }
+
+  /**
+   * BRF-019J DEL 5/6/8/13: kärnan i den nya preview-arkitekturen. Läser
+   * VERKLIGA tal från källan (samma provider/matcher som DISCOVERY, se
+   * execute() nedan) och PERSISTERAR resultatet - men skriver ALDRIG en
+   * BrfCandidate eller rör en Brf (§DEL 22, verkställt även på
+   * databasnivå av migrationens trigger). Detta är den ENDA metod i denna
+   * klass som får sätta mode=PREVIEW-relaterade fält - upsertFromMatch()/
+   * verificationService.verify() anropas MEDVETET aldrig härifrån.
+   */
+  private async executePreview(
+    runId: string,
+    municipality: string,
+    municipalityName: string | null,
+  ): Promise<void> {
     const existingByOrgNumber = await this.loadExistingByOrgNumber();
-    const fetchResult = await this.provider.fetchMunicipality(municipality);
+    // Buggfix (2026-08-20, BRF-019J2): matchAgainstExistingBrf() ska
+    // jämföra KOMMUN mot KOMMUN, inte POSTORT/scope mot kommun - se
+    // kommentaren vid motsvarande rad i execute() nedan för den fulla
+    // förklaringen.
+    const matchMunicipality = municipalityName ?? municipality;
+
+    const fetchResult = await this.provider.fetchMunicipality(municipality, {
+      isCancelled: async () => {
+        const fresh = await this.prisma.brfPopulationDiscoveryRun.findUnique({
+          where: { id: runId },
+          select: { cancelRequestedAt: true },
+        });
+        return fresh?.cancelRequestedAt != null;
+      },
+      onProgress: async (partial) => {
+        // §DEL 5/11: löpande, LÄSBAR status under en lång crawl - får aldrig
+        // stoppa körningen om en enstaka DB-skrivning misslyckas.
+        await this.prisma.brfPopulationDiscoveryRun
+          .update({ where: { id: runId }, data: { ...partial } })
+          .catch((err: Error) =>
+            this.logger.warn(
+              `Preview-run ${runId}: kunde inte skriva löpande progress: ${err.message}`,
+            ),
+          );
+      },
+    });
 
     let existingMatchCount = 0;
     let newCandidateCount = 0;
     let conflictCount = 0;
-    const newCandidates: PopulationPreviewCandidate[] = [];
+    const sampleRows: Prisma.BrfPopulationRunSampleCreateManyInput[] = [];
     for (const record of fetchResult.records) {
       const match = matchAgainstExistingBrf(
         record,
         existingByOrgNumber,
-        municipality,
+        matchMunicipality,
       );
       if (match.kind === 'EXACT_MATCH') {
         existingMatchCount += 1;
       } else if (match.kind === 'NEW') {
         newCandidateCount += 1;
-        if (newCandidates.length < PREVIEW_DETAIL_LIMIT) {
-          newCandidates.push({
+        if (sampleRows.length < PREVIEW_DETAIL_LIMIT) {
+          sampleRows.push({
+            runId,
+            kind: 'MATCH',
+            matchResult: 'NEW',
             name: record.name,
             organisationNumber: record.organisationNumber,
-            source: this.provider.source,
-            matchResult: 'NEW',
+            sourceUrl: record.sourceRecordIdentity,
           });
         }
       } else {
@@ -213,22 +391,208 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
       }
     }
 
+    if (sampleRows.length > 0) {
+      await this.prisma.brfPopulationRunSample.createMany({
+        data: sampleRows,
+      });
+    }
+    if (fetchResult.errorSamples.length > 0) {
+      await this.prisma.brfPopulationRunSample.createMany({
+        data: fetchResult.errorSamples.map((e) => ({
+          runId,
+          kind: 'ERROR' as const,
+          errorCategory: e.category,
+          sourceUrl: e.url,
+          errorMessage: e.message,
+        })),
+      });
+    }
+
+    // Buggfix (2026-08-20, Arvika-fyndet): se describeCatalogFailure().
+    const catalogFailure = fetchResult.cancelled
+      ? null
+      : describeCatalogFailure(fetchResult);
+
+    await this.prisma.brfPopulationDiscoveryRun.update({
+      where: { id: runId },
+      data: {
+        status: fetchResult.cancelled
+          ? BrfPopulationRunStatus.CANCELLED
+          : catalogFailure
+            ? BrfPopulationRunStatus.FAILED
+            : BrfPopulationRunStatus.COMPLETED,
+        completedAt: new Date(),
+        errorMessage: catalogFailure,
+        totalSourceRecords: fetchResult.records.length,
+        totalBrfRecords: fetchResult.records.length,
+        exactMatches: existingMatchCount,
+        newCandidates: newCandidateCount,
+        conflicts: conflictCount,
+        errors: fetchResult.quality.detailPagesFailed,
+        ...fetchResult.quality,
+      },
+    });
+  }
+
+  private async getPreviewRunRowOrThrow(id: string) {
+    const run = await this.prisma.brfPopulationDiscoveryRun.findUnique({
+      where: { id },
+    });
+    if (!run || run.mode !== BrfPopulationRunMode.PREVIEW) {
+      throw new BadRequestException(
+        `Ingen förhandsgranskning med id ${id} hittades.`,
+      );
+    }
+    return run;
+  }
+
+  private async toPreviewRunSummary(
+    run: BrfPopulationDiscoveryRun,
+  ): Promise<PreviewRunSummary> {
     const scope = await this.scopeAuthorization.describe(
-      this.provider.source,
-      municipality,
+      run.source,
+      run.scopeValue,
     );
+    const sampleCount = Math.min(run.newCandidates, PREVIEW_DETAIL_LIMIT);
+    return {
+      id: run.id,
+      provider: run.source,
+      scopeType: run.scopeType,
+      scopeValue: run.scopeValue,
+      municipalityCode: run.municipalityCode,
+      municipalityName: run.municipalityName,
+      status: run.status,
+      startedAt: run.startedAt,
+      completedAt: run.completedAt,
+      cancelRequestedAt: run.cancelRequestedAt,
+      errorMessage: run.errorMessage,
+      populationCount: run.totalBrfRecords,
+      existingMatchCount: run.exactMatches,
+      newCandidateCount: run.newCandidates,
+      conflictCount: run.conflicts,
+      quality: {
+        catalogPagesFetched: run.catalogPagesFetched,
+        catalogEntriesFound: run.catalogEntriesFound,
+        detailPagesAttempted: run.detailPagesAttempted,
+        detailPagesSucceeded: run.detailPagesSucceeded,
+        detailPagesFailed: run.detailPagesFailed,
+        timeouts: run.timeouts,
+        http404: run.http404,
+        redirectFailures: run.redirectFailures,
+        otherHttpErrors: run.otherHttpErrors,
+        parseErrors: run.parseErrors,
+        duplicatesRemoved: run.duplicatesRemoved,
+        hubLinksExcluded: run.hubLinksExcluded,
+      },
+      technicalCoveragePercent: technicalCoveragePercent(
+        run.detailPagesAttempted,
+        run.detailPagesSucceeded,
+      ),
+      sampleCount,
+      sampleTruncated: run.newCandidates > sampleCount,
+      scope,
+    };
+  }
+
+  async getPreviewRun(id: string): Promise<PreviewRunSummary> {
+    const run = await this.getPreviewRunRowOrThrow(id);
+    return this.toPreviewRunSummary(run);
+  }
+
+  /** §DEL 14/16: historik för ETT scope (eller samtliga, om scopeValue utelämnas) - samma paginering som listRuns(). */
+  async listPreviewRuns(query: {
+    page?: number;
+    pageSize?: number;
+    scopeValue?: string;
+  }) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 25;
+    const where: Prisma.BrfPopulationDiscoveryRunWhereInput = {
+      mode: BrfPopulationRunMode.PREVIEW,
+      ...(query.scopeValue ? { scopeValue: query.scopeValue } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.brfPopulationDiscoveryRun.findMany({
+        where,
+        orderBy: { startedAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.brfPopulationDiscoveryRun.count({ where }),
+    ]);
+    const items = await Promise.all(
+      rows.map((r) => this.toPreviewRunSummary(r)),
+    );
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+  /** §DEL 8/9: den persisterade, begränsade sample-listan för UI - se PREVIEW_DETAIL_LIMIT/MAX_ERROR_SAMPLES_PER_CATEGORY. */
+  async getPreviewItems(id: string): Promise<PreviewItemsResponse> {
+    const run = await this.getPreviewRunRowOrThrow(id);
+    const [matches, errorSamples] = await Promise.all([
+      this.prisma.brfPopulationRunSample.findMany({
+        where: { runId: id, kind: 'MATCH' },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.brfPopulationRunSample.findMany({
+        where: { runId: id, kind: 'ERROR' },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const errorSamplesByCategory: PreviewItemsResponse['errorSamplesByCategory'] =
+      {};
+    for (const sample of errorSamples) {
+      const category = sample.errorCategory ?? 'OTHER_HTTP_ERROR';
+      (errorSamplesByCategory[category] ??= []).push({
+        sourceUrl: sample.sourceUrl,
+        errorMessage: sample.errorMessage,
+      });
+    }
 
     return {
-      municipality,
-      scope,
-      populationCount: fetchResult.records.length,
-      brfRecordCount: fetchResult.records.length,
-      existingMatchCount,
-      newCandidateCount,
-      conflictCount,
-      newCandidates,
-      newCandidatesTruncated: newCandidateCount > newCandidates.length,
+      runId: id,
+      matches: matches.map((m) => ({
+        name: m.name,
+        organisationNumber: m.organisationNumber,
+        sourceUrl: m.sourceUrl,
+        matchResult: m.matchResult,
+      })),
+      sampleCount: matches.length,
+      totalCount: run.newCandidates,
+      sampleTruncated: run.newCandidates > matches.length,
+      errorSamplesByCategory,
     };
+  }
+
+  /**
+   * §DEL 13: kooperativ avbrytning - endast en redan PENDING/RUNNING
+   * förhandsgranskning kan avbrytas. Jobbet pollar `cancelRequestedAt`
+   * självt (se executePreview() -> provider.fetchMunicipality:
+   * isCancelled) och avslutar sig självt med status CANCELLED; denna
+   * metod sätter ENDAST flaggan, den avbryter inget synkront.
+   */
+  async cancelPreview(id: string): Promise<PreviewRunSummary> {
+    const run = await this.getPreviewRunRowOrThrow(id);
+    if (
+      run.status !== BrfPopulationRunStatus.PENDING &&
+      run.status !== BrfPopulationRunStatus.RUNNING
+    ) {
+      throw new ConflictException(
+        'Endast en pågående förhandsgranskning kan avbrytas.',
+      );
+    }
+    await this.prisma.brfPopulationDiscoveryRun.update({
+      where: { id },
+      data: { cancelRequestedAt: new Date() },
+    });
+    return this.getPreviewRun(id);
   }
 
   /**
@@ -276,6 +640,7 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
 
     const active = await this.prisma.brfPopulationDiscoveryRun.findFirst({
       where: {
+        mode: BrfPopulationRunMode.DISCOVERY,
         scopeValue: municipality,
         status: {
           in: [BrfPopulationRunStatus.PENDING, BrfPopulationRunStatus.RUNNING],
@@ -288,19 +653,23 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
       );
     }
 
-    const { scopeType } = await classifyScope(this.prisma, municipality);
+    const { scopeType, municipalityCode, municipalityName } =
+      await classifyScope(this.prisma, municipality);
     const run = await this.prisma.brfPopulationDiscoveryRun.create({
       data: {
         source: BrfPopulationSource.SVENSKBRF_DIRECTORY,
+        mode: BrfPopulationRunMode.DISCOVERY,
         scopeType,
         scopeValue: municipality,
+        municipalityCode,
+        municipalityName,
       },
     });
 
     // Medvetet INTE `await` - se klasskommentaren ovan `start()`. Fel i
     // bakgrundsloopen fångas i sin helhet av runInBackground() (markerar
     // körningen FAILED med ett läsbart felmeddelande).
-    void this.runInBackground(run.id, municipality);
+    void this.runInBackground(run.id, municipality, municipalityName);
 
     return { runId: run.id };
   }
@@ -308,13 +677,14 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
   private async runInBackground(
     runId: string,
     municipality: string,
+    municipalityName: string | null,
   ): Promise<void> {
     try {
       await this.prisma.brfPopulationDiscoveryRun.update({
         where: { id: runId },
         data: { status: BrfPopulationRunStatus.RUNNING },
       });
-      await this.execute(runId, municipality);
+      await this.execute(runId, municipality, municipalityName);
     } catch (err) {
       this.logger.error(
         `BrfPopulationDiscoveryRun ${runId} misslyckades: ${(err as Error).message}`,
@@ -331,7 +701,11 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
     }
   }
 
-  private async execute(runId: string, municipality: string): Promise<void> {
+  private async execute(
+    runId: string,
+    municipality: string,
+    municipalityName: string | null,
+  ): Promise<void> {
     const existingByOrgNumber = await this.loadExistingByOrgNumber();
     const fetchResult = await this.provider.fetchMunicipality(municipality);
 
@@ -340,6 +714,23 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
       description: `svenskbrf.se — förening-katalog för ${municipality} (BRF-019B Population Discovery)`,
       capturedAt: new Date(),
     });
+
+    // Buggfix (2026-08-20, BRF-019J2): `matchAgainstExistingBrf()`s tredje
+    // argument MÅSTE vara en riktig KOMMUN att jämföra mot `Brf.municipality`
+    // (som lagrar kommun, inte postort) - `municipality` här är RÅ
+    // scope/postort (BRF-019I: svenskbrf.se katalogiserar efter postort,
+    // t.ex. "Mölnlycke", inte kommun "Härryda"). Att jämföra postort direkt
+    // mot en lagrad kommun (eller mot en avvikande diakritisk/versal-
+    // variant av SAMMA kommun) fick tidigare ett REDAN korrekt org.nr-
+    // baserat EXACT_MATCH att felaktigt nedgraderas till IDENTITY_CONFLICT
+    // - upptäckt när en tidigare Mölndal-liverun av misstag använde scope
+    // "Molndal" (utan diakritiskt tecken) och 22 äkta matchningar blev 22
+    // falska konflikter. `classifyScope()` (via `start()`/`startPreview()`
+    // ovan) har REDAN slagit upp den officiella kommunen - `municipality`
+    // (RÅ scope/postort) används fortsatt OFÖRÄNDRAT för allt annat
+    // (providerns crawl, `BrfCandidate.municipality`, `findExistingForRecord`,
+    // sample-rader) - ENDAST identitetskonflikt-jämförelsen ändras.
+    const matchMunicipality = municipalityName ?? municipality;
 
     // BRF-019E §7: ett initialt, i-minnet estimat (ingen DB-/nätverksåtkomst)
     // av hur många Bolagsverket-anrop körningen MAX kommer göra - en
@@ -351,7 +742,7 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
       const match = matchAgainstExistingBrf(
         record,
         existingByOrgNumber,
-        municipality,
+        matchMunicipality,
       );
       if (match.kind !== 'NEW' || !record.organisationNumber) continue;
       if (normalizeOrgNumberDigits(record.organisationNumber).length === 10) {
@@ -385,7 +776,7 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
         const match = matchAgainstExistingBrf(
           record,
           existingByOrgNumber,
-          municipality,
+          matchMunicipality,
         );
         if (match.kind === 'EXACT_MATCH') {
           exactMatches += 1;
@@ -498,11 +889,20 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
       }
     }
 
+    // Buggfix (2026-08-20, Arvika-fyndet): samma skydd som executePreview()
+    // - en körning vars katalogsida ALDRIG kunde hämtas ska aldrig tyst
+    // rapporteras som COMPLETED med 0 kandidater (oskiljbart från en
+    // kommun som genuint saknar föreningar).
+    const catalogFailure = describeCatalogFailure(fetchResult);
+
     await this.prisma.brfPopulationDiscoveryRun.update({
       where: { id: runId },
       data: {
-        status: BrfPopulationRunStatus.COMPLETED,
+        status: catalogFailure
+          ? BrfPopulationRunStatus.FAILED
+          : BrfPopulationRunStatus.COMPLETED,
         completedAt: new Date(),
+        errorMessage: catalogFailure,
         totalSourceRecords: fetchResult.records.length,
         totalBrfRecords: fetchResult.records.length,
         exactMatches,
@@ -521,11 +921,12 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
     });
   }
 
+  /** BRF-019J DEL 17: filtrerar bort mode=PREVIEW - denna endpoint är uteslutande DISCOVERY-historik, se getPreviewRun() för preview-motsvarigheten. */
   async getRun(id: string) {
     const run = await this.prisma.brfPopulationDiscoveryRun.findUnique({
       where: { id },
     });
-    if (!run) {
+    if (!run || run.mode !== BrfPopulationRunMode.DISCOVERY) {
       throw new BadRequestException(
         `BrfPopulationDiscoveryRun med id ${id} hittades inte.`,
       );
@@ -543,9 +944,10 @@ export class BrfPopulationDiscoveryService implements OnModuleInit {
     // BRF-019H DEL 11: `scopeValue` ÄR redan kommunen för
     // BrfPopulationScopeType.MUNICIPALITY-körningar (den enda scope-typ som
     // finns idag) - ingen ny historikmodell behövs.
-    const where: Prisma.BrfPopulationDiscoveryRunWhereInput = query.municipality
-      ? { scopeValue: query.municipality }
-      : {};
+    const where: Prisma.BrfPopulationDiscoveryRunWhereInput = {
+      mode: BrfPopulationRunMode.DISCOVERY,
+      ...(query.municipality ? { scopeValue: query.municipality } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.brfPopulationDiscoveryRun.findMany({
         where,

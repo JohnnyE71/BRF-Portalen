@@ -80,4 +80,23 @@ describe('LocalFilesystemStorageProvider', () => {
     // absolut-liknande key.
     await expect(provider.read('/etc/passwd')).rejects.toThrow();
   });
+
+  it(
+    'BRF-021B2-regression: default-rootDir är cwd-baserad, INTE __dirname-baserad - ' +
+      'ett __dirname-baserat default pekade in i dist/ (som nest builds deleteOutDir:true ' +
+      'raderar vid VARJE ombyggnad, se ocr.service.ts-sprintrapporten) och tystade förlorade ' +
+      'alla sparade original-PDF:er utan att någon databasrad eller test märkte det',
+    () => {
+      const defaultProvider = new LocalFilesystemStorageProvider();
+      // Privat fält - läses via bracket-notation, samma mönster som andra
+      // tester i denna kodbas använder för att inspektera intern state.
+      const resolvedRootDir = (
+        defaultProvider as unknown as { rootDir: string }
+      ).rootDir;
+      expect(resolvedRootDir).toBe(path.resolve(process.cwd(), 'storage'));
+      // Den AVGÖRANDE regressionskontrollen: rotkatalogen får ALDRIG ligga
+      // under en "dist"-katalog (byggutdata som rutinmässigt raderas).
+      expect(resolvedRootDir.split(path.sep)).not.toContain('dist');
+    },
+  );
 });

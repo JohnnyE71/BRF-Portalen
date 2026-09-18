@@ -58,6 +58,28 @@ export class CreateAgreementServiceDto {
   @IsBoolean()
   groupAgreement?: boolean;
 
+  // BRF-025A: tri-state (utelämnad = okänt), samma mönster som groupAgreement.
+  @IsOptional()
+  @IsBoolean()
+  includedInFee?: boolean;
+
+  // BRF-025A: endast meningsfulla för serviceType=BROADBAND.
+  @IsOptional()
+  @IsBoolean()
+  fiberToProperty?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  openNetwork?: boolean;
+
+  @IsOptional()
+  @IsString()
+  networkOwnerId?: string;
+
+  @IsOptional()
+  @IsString()
+  communicationsOperatorId?: string;
+
   @IsOptional()
   @IsString()
   notes?: string;

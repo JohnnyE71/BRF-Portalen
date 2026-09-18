@@ -29,6 +29,7 @@ const STATUS_STYLES: Record<ExternalSourceCandidateStatus, string> = {
   REJECTED: "bg-slate-100 text-slate-400",
   CRAWLED: "bg-emerald-100 text-emerald-700",
   CRAWL_FAILED: "bg-red-100 text-red-700",
+  SAME_AS_CURRENT: "bg-teal-100 text-teal-700",
 };
 
 function StatusBadge({ status }: { status: ExternalSourceCandidateStatus }) {
@@ -44,7 +45,14 @@ function formatDateTime(value: string | null): string {
   return new Date(value).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function ExternalSourcesCard({ brfId }: { brfId: string }) {
+export function ExternalSourcesCard({
+  brfId,
+  onCandidateCountChange,
+}: {
+  brfId: string;
+  /** BRF-142: rapporterar antalet FAKTISKT renderade källkandidater till föräldern (för flikens count) - inget nytt API-anrop. */
+  onCandidateCountChange?: (count: number) => void;
+}) {
   const [candidates, setCandidates] = useState<ExternalSourceCandidate[]>([]);
   const [latestRun, setLatestRun] = useState<ExternalSourceDiscoveryRun | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +69,11 @@ export function ExternalSourcesCard({ brfId }: { brfId: string }) {
   const [newKind, setNewKind] = useState<ExternalSourceKind>("BROKER_SITE");
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loading) onCandidateCountChange?.(candidates.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidates, loading]);
 
   useEffect(() => {
     let cancelled = false;

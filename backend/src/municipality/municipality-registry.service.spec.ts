@@ -67,6 +67,41 @@ describe('MunicipalityRegistryService (BRF-019I2, integrationstest mot dev-datab
       },
     );
 
+    it('BRF-019I3 DEL 3/13: list() (samma metod GET /municipalities/frontend-dropdownen anropar) returnerar alla 290 kommuner, och Node/ICU:s "sv-SE"-collation sorterar dem korrekt (Å/Ä/Ö sist, EFTER Ö-fritt Ystad/Öckerö - INTE Postgres databascollation, som testet nedan visar avviker)', async () => {
+      const service = new MunicipalityRegistryService(
+        prisma,
+        {} as never, // scbClient rörs aldrig av list()
+      );
+      const rows = await service.list();
+      expect(rows).toHaveLength(290);
+
+      const names = rows.map((r) => r.name);
+      const sortedBySwedishLocale = [...names].sort((a, b) =>
+        a.localeCompare(b, 'sv-SE'),
+      );
+      // §DEL 3: Å/Ä/Ö-kommuner ska hamna SIST (efter Ö kommer alfabetet inte
+      // längre - Å/Ä/Ö är egna bokstäver EFTER Z i svensk ordning), inte
+      // sammanblandade med A/O-liknande namn.
+      const firstAoUmlautIndex = sortedBySwedishLocale.findIndex((n) =>
+        /^[ÅÄÖ]/.test(n),
+      );
+      expect(firstAoUmlautIndex).toBeGreaterThan(-1);
+      expect(
+        sortedBySwedishLocale
+          .slice(firstAoUmlautIndex)
+          .every((n) => /^[ÅÄÖ]/.test(n)),
+      ).toBe(true);
+
+      // Dokumenterat fynd (BRF-019I3): databasens EGEN `ORDER BY name`
+      // (Postgres default collation) sorterar INTE enligt svenska
+      // alfabetregler - Å/Ä/Ö hamnar utspridda bland A/O-liknande namn
+      // istället för sist. `list()` returnerar därför INTE redan
+      // Swedish-sorterad data - frontenden MÅSTE (och gör, se
+      // `sortedMunicipalities` i discovery-sidan) sortera klientsidigt med
+      // `localeCompare('sv-SE')` istället för att lita på API-ordningen.
+      expect(names).not.toEqual(sortedBySwedishLocale);
+    });
+
     it('DEL 14: Municipality påverkar INTE production authorization - Kungsbacka finns i registret men har ingen aktiverad DiscoveryScopeAuthorization', async () => {
       const auth = await prisma.discoveryScopeAuthorization.findUnique({
         where: {

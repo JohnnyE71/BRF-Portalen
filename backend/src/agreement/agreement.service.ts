@@ -1,6 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { DataQuality, Prisma, SourceType } from '../../generated/prisma/client';
+import {
+  AgreementServiceFieldName,
+  DataQuality,
+  Prisma,
+  SourceType,
+} from '../../generated/prisma/client';
 import { CreateAgreementDto } from './dto/create-agreement.dto';
 import { UpdateAgreementDto } from './dto/update-agreement.dto';
 import { TerminateAgreementDto } from './dto/terminate-agreement.dto';
@@ -30,14 +35,8 @@ interface AgreementFieldEntry {
   valueBool?: boolean | null;
 }
 
-interface ServiceFieldEntry {
-  fieldName:
-    | 'SUPPLIER_ID'
-    | 'SPEED_DOWN'
-    | 'SPEED_UP'
-    | 'TV_PACKAGE_NAME'
-    | 'GROUP_AGREEMENT'
-    | 'TV_BOX_COUNT';
+export interface ServiceFieldEntry {
+  fieldName: AgreementServiceFieldName;
   valueSupplierId?: string | null;
   valueInt?: number | null;
   valueText?: string | null;
@@ -251,6 +250,12 @@ export class AgreementsService {
     if (dto.supplierId) {
       await this.assertSupplierExists(dto.supplierId);
     }
+    if (dto.networkOwnerId) {
+      await this.assertSupplierExists(dto.networkOwnerId);
+    }
+    if (dto.communicationsOperatorId) {
+      await this.assertSupplierExists(dto.communicationsOperatorId);
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const validFrom = dto.validFrom
@@ -268,6 +273,11 @@ export class AgreementsService {
           tvPackageName: dto.tvPackageName ?? null,
           tvBoxCount: dto.tvBoxCount ?? null,
           groupAgreement: dto.groupAgreement ?? null,
+          includedInFee: dto.includedInFee ?? null,
+          fiberToProperty: dto.fiberToProperty ?? null,
+          openNetwork: dto.openNetwork ?? null,
+          networkOwnerId: dto.networkOwnerId ?? null,
+          communicationsOperatorId: dto.communicationsOperatorId ?? null,
           notes: dto.notes ?? null,
         },
       });
@@ -293,6 +303,31 @@ export class AgreementsService {
         entries.push({
           fieldName: 'GROUP_AGREEMENT',
           valueBool: dto.groupAgreement,
+        });
+      if (dto.includedInFee !== undefined)
+        entries.push({
+          fieldName: 'INCLUDED_IN_FEE',
+          valueBool: dto.includedInFee,
+        });
+      if (dto.fiberToProperty !== undefined)
+        entries.push({
+          fieldName: 'FIBER_TO_PROPERTY',
+          valueBool: dto.fiberToProperty,
+        });
+      if (dto.openNetwork !== undefined)
+        entries.push({
+          fieldName: 'OPEN_NETWORK',
+          valueBool: dto.openNetwork,
+        });
+      if (dto.networkOwnerId)
+        entries.push({
+          fieldName: 'NETWORK_OWNER_ID',
+          valueSupplierId: dto.networkOwnerId,
+        });
+      if (dto.communicationsOperatorId)
+        entries.push({
+          fieldName: 'COMMUNICATIONS_OPERATOR_ID',
+          valueSupplierId: dto.communicationsOperatorId,
         });
       await this.recordServiceFieldEvidence(
         tx,
@@ -322,6 +357,12 @@ export class AgreementsService {
     }
     if (dto.supplierId) {
       await this.assertSupplierExists(dto.supplierId);
+    }
+    if (dto.networkOwnerId) {
+      await this.assertSupplierExists(dto.networkOwnerId);
+    }
+    if (dto.communicationsOperatorId) {
+      await this.assertSupplierExists(dto.communicationsOperatorId);
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -383,12 +424,89 @@ export class AgreementsService {
           });
         }
       }
+      if (dto.includedInFee !== undefined) {
+        data.includedInFee = dto.includedInFee;
+        if (existing.includedInFee !== dto.includedInFee) {
+          entries.push({
+            fieldName: 'INCLUDED_IN_FEE',
+            valueBool: dto.includedInFee,
+          });
+        }
+      }
+      if (dto.fiberToProperty !== undefined) {
+        data.fiberToProperty = dto.fiberToProperty;
+        if (existing.fiberToProperty !== dto.fiberToProperty) {
+          entries.push({
+            fieldName: 'FIBER_TO_PROPERTY',
+            valueBool: dto.fiberToProperty,
+          });
+        }
+      }
+      if (dto.openNetwork !== undefined) {
+        data.openNetwork = dto.openNetwork;
+        if (existing.openNetwork !== dto.openNetwork) {
+          entries.push({
+            fieldName: 'OPEN_NETWORK',
+            valueBool: dto.openNetwork,
+          });
+        }
+      }
+      if (dto.networkOwnerId !== undefined) {
+        data.networkOwner = dto.networkOwnerId
+          ? { connect: { id: dto.networkOwnerId } }
+          : { disconnect: true };
+        if (existing.networkOwnerId !== dto.networkOwnerId) {
+          entries.push({
+            fieldName: 'NETWORK_OWNER_ID',
+            valueSupplierId: dto.networkOwnerId,
+          });
+        }
+      }
+      if (dto.communicationsOperatorId !== undefined) {
+        data.communicationsOperator = dto.communicationsOperatorId
+          ? { connect: { id: dto.communicationsOperatorId } }
+          : { disconnect: true };
+        if (
+          existing.communicationsOperatorId !== dto.communicationsOperatorId
+        ) {
+          entries.push({
+            fieldName: 'COMMUNICATIONS_OPERATOR_ID',
+            valueSupplierId: dto.communicationsOperatorId,
+          });
+        }
+      }
 
       await tx.agreementService.update({ where: { id: serviceId }, data });
       await this.recordServiceFieldEvidence(tx, serviceId, dto.source, entries);
     });
 
     return this.findOne(existing.agreementId);
+  }
+
+  /**
+   * BRF-025C DEL 12: skriver ENDAST en evidensrad - rör ALDRIG
+   * huvudfältet. Används när en granskare bekräftar att ett redan känt
+   * värde stämmer (samma värde, en NY källa som stödjer det) -
+   * `updateService()` skulle INTE skapa någon evidens i det läget (den
+   * skapar bara evidens när huvudvärdet FAKTISKT ändras, se
+   * `recordServiceFieldEvidence` ovan) - men bekräftelsen förtjänar ändå
+   * att bli en egen, synlig evidensrad (append-only, aldrig en ersättning
+   * av den gamla).
+   */
+  async addCorroboratingServiceFieldEvidence(
+    serviceId: string,
+    entry: ServiceFieldEntry,
+    source: SourceInputDto | undefined,
+  ): Promise<void> {
+    const existing = await this.prisma.agreementService.findUnique({
+      where: { id: serviceId },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Tjänst med id ${serviceId} hittades inte.`);
+    }
+    await this.prisma.$transaction((tx) =>
+      this.recordServiceFieldEvidence(tx, serviceId, source, [entry]),
+    );
   }
 
   // ---------------------------------------------------------------------

@@ -93,14 +93,39 @@ describe('BrfBolagsverketCompareService (integrationstest mot dev-databasen)', (
     await prisma.brf
       .delete({ where: { id: testBrfId } })
       .catch(() => undefined);
-    await prisma.sourceReference.deleteMany({
-      where: {
-        brfFieldEvidences: { none: {} },
-        bolagsverketOrganisations: { none: {} },
-        source: { type: 'EXTERNAL_API' },
-      },
-    });
-    await prisma.source.deleteMany({ where: { references: { none: {} } } });
+    // BRF-023D: detta är en best-effort städning av EXTERNAL_API-brus från
+    // just detta test, inte en del av testets faktiska assertions (som alla
+    // ligger i it()-blocken ovan). Filtret känner bara till två av
+    // SourceReference/Source flera relationer (se schema.prisma) - andra,
+    // helt orelaterade sprintars rader (t.ex. BrfContact/
+    // ScbPopulationDiscrepancyCheck) kan matcha samma "orphan"-form och
+    // orsaka en FK-krasch här. Samma .catch()-tolerans som brf.delete()
+    // ovan - en misslyckad best-effort-städning ska aldrig fälla ett test
+    // vars egna assertions redan kört klart.
+    await prisma.sourceReference
+      .deleteMany({
+        where: {
+          brfFieldEvidences: { none: {} },
+          bolagsverketOrganisations: { none: {} },
+          source: { type: 'EXTERNAL_API' },
+        },
+      })
+      .catch(() => undefined);
+    // BRF-091 DEL "sourceId-reversion"-incidenten: denna rad saknade
+    // TIDIGARE all avgränsning utöver `references: { none: {} } }` - den
+    // matchade därmed VARJE föräldralös Source-rad i HELA den delade
+    // dev-databasen, oavsett typ eller ålder, och tystade dessutom
+    // eventuella fel via `.catch()`. En parallell BRF-091-backfill (637 nya
+    // `type: 'WEBSITE'`-rader, avsiktligt utan egen SourceReference) blev
+    // därför tyst raderad av just DENNA rad under en efterföljande full
+    // testkörning. `type: 'EXTERNAL_API'` speglar nu vad detta test FAKTISKT
+    // skapar (se rad ~178 ovan) - samma avgränsningsprincip som
+    // SourceReference-städningen precis ovan redan använde korrekt.
+    await prisma.source
+      .deleteMany({
+        where: { type: 'EXTERNAL_API', references: { none: {} } },
+      })
+      .catch(() => undefined);
     await prisma.$disconnect();
   }, 30000);
 

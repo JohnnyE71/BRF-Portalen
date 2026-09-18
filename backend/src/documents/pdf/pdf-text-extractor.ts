@@ -70,6 +70,25 @@ function normalizeWhitespace(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * BRF-031 DEL 7/8: rotorsaken till att flera dokument fick status
+ * `EXTRACTION_FAILED` trots att extraktionen i själva verket lyckats fullt
+ * ut och gav läsbar text för samtliga sidor: en trasig/skadad inbäddad
+ * font (pdfjs varnar "TT: undefined function") kan få pdfjs att avkoda
+ * enstaka tecken som NUL-byte (U+0000) mitt i annars normal text. Postgres
+ * `text`-kolumner kan aldrig lagra NUL-byte (`22021: invalid byte
+ * sequence`) - `documentText.upsert()` kastade då på just den sidan, resten
+ * av sidorna hade redan skrivits (därför fanns läsbar text kvar), och det
+ * riktiga felet svaldes tyst av det yttre catch-blocket i
+ * `TextExtractionService`. NUL-byte är aldrig meningsfullt textinnehåll -
+ * att ta bort den (inte hela sidan) är den korrekta, minimala fixen.
+ * `split`/`join` istället för en regex-literal med kontrolltecken, för att
+ * undvika att lägga ett bokstavligt NUL-byte i själva källkodsfilen.
+ */
+export function stripNulBytes(raw: string): string {
+  return raw.split(String.fromCharCode(0)).join('');
+}
+
 /** Extraherar text sida för sida ur en PDF-buffert. Rör aldrig originalfilen - läser bara in den i minnet. */
 export async function extractPdfText(
   data: Buffer,
@@ -89,7 +108,7 @@ export async function extractPdfText(
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const text = normalizeWhitespace(
-        content.items.map((item) => item.str ?? '').join(' '),
+        stripNulBytes(content.items.map((item) => item.str ?? '').join(' ')),
       );
       pages.push({ pageNumber, text });
     }

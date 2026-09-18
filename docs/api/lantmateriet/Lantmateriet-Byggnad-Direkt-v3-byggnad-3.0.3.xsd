@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="utf-8"?>
+<schema version="3.0.3" elementFormDefault="qualified"
+        targetNamespace="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"
+        xmlns="http://www.w3.org/2001/XMLSchema"
+        xmlns:app="http://namespace.lantmateriet.se/distribution/produkter/byggnad/v3"
+        xmlns:gml="http://www.opengis.net/gml/3.2">
+
+    <import schemaLocation="http://namespace.lantmateriet.se/distribution/produkter/gml/gml-3.2.1/v1/geoaccess-gmlprofil-1.1.xsd"
+            namespace="http://www.opengis.net/gml/3.2"/>
+    <import schemaLocation="http://namespace.lantmateriet.se/distribution/produkter/fault/v1/fault-1.0.xsd"
+            namespace="http://namespace.lantmateriet.se/distribution/produkter/fault/v1"/>
+
+    <element name="IdRequest" type="app:IdRequestType"/>
+
+    <complexType name="IdRequestType">
+        <sequence>
+            <element name="id" type="app:UUIDType" maxOccurs="unbounded"/>
+        </sequence>
+    </complexType>
+
+    <element name="GeometriRequest" type="app:GeometriRequestType"/>
+
+    <complexType name="GeometriRequestType">
+        <sequence>
+            <element name="Geometri" type="gml:GeometryPropertyType" minOccurs="1"/>
+            <element name="buffer" type="int" minOccurs="0"/>
+        </sequence>
+    </complexType>
+
+    <element name="ByggnadResponse" type="app:ByggnadResponseType" substitutionGroup="gml:AbstractFeature"/>
+
+    <complexType name="ByggnadResponseType">
+        <complexContent>
+            <extension base="gml:AbstractFeatureType">
+                <sequence>
+                    <element name="ByggnadMember" type="app:ByggnadMemberType" minOccurs="0" maxOccurs="unbounded"/>
+                </sequence>
+                <attributeGroup ref="gml:AggregationAttributeGroup"/>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="ByggnadMemberType">
+        <complexContent>
+            <extension base="gml:AbstractFeatureMemberType">
+                <sequence>
+                    <element ref="app:Byggnad"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <element name="ByggnadsreferensResponse" type="app:ByggnadsreferensResponseType"/>
+
+    <complexType name="ByggnadsreferensResponseType">
+        <sequence>
+            <element name="Byggnadsreferens" type="app:ByggnadsreferensType" minOccurs="0" maxOccurs="unbounded"/>
+        </sequence>
+    </complexType>
+
+    <element name="Byggnad" type="app:ByggnadType" substitutionGroup="gml:AbstractFeature"/>
+
+    <complexType name="ByggnadType">
+        <complexContent>
+            <extension base="gml:AbstractFeatureType">
+                <sequence>
+                    <element name="objektidentitet" type="app:UUIDType"/>
+                    <element name="objektstatus" type="app:ObjektstatusType"/>
+                    <element name="Byggnadsattribut" type="app:ByggnadsattributType" minOccurs="0"/>
+                    <element name="Byggnadsanmarkning" type="app:ByggnadsanmarkningType" minOccurs="0"
+                             maxOccurs="unbounded"/>
+                    <element name="Byggnadsnamn" type="app:ByggnadsnamnType" minOccurs="0" maxOccurs="unbounded"/>
+                    <element ref="app:Byggnadsandamal" minOccurs="0" maxOccurs="unbounded"/>
+                    <element name="Skyddsrum" type="app:SkyddsrumType" minOccurs="0" maxOccurs="unbounded"/>
+                    <element name="Entre" type="app:EntreType" minOccurs="0" maxOccurs="unbounded"/>
+                    <element name="Byggnadsdel" type="app:ByggnadsdelType" minOccurs="0" maxOccurs="unbounded"/>
+                    <element name="Tillhor" type="app:RegisterenhetsreferensPropertyType" minOccurs="0"/>
+                    <element name="LiggerPa" type="app:RegisterenhetsreferensPropertyType" minOccurs="0"/>
+                    <element name="BerorsAv" type="app:RegisterenhetsreferensArrayPropertyType" minOccurs="0"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="ByggnadsattributType">
+        <complexContent>
+            <extension base="app:UtbytesobjektType">
+                <sequence>
+                    <element name="husnummer" type="int" minOccurs="0"/>
+                    <element name="nybyggnadsar" type="int" minOccurs="0"/>
+                    <element name="undantagenFranAdressattning" type="boolean" minOccurs="0"/>
+                    <element name="huvudbyggnad" type="boolean" minOccurs="0"/>
+                    <element name="tillbyggnadsar" type="int" minOccurs="0"/>
+                    <element name="ofriGrund" type="boolean" minOccurs="0"/>
+                    <element name="byggnadsservitut" type="boolean" minOccurs="0"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="ByggnadsanmarkningType">
+        <sequence>
+            <element name="anmarkningstyp" type="app:ByggnadsanmarkningstypType"/>
+            <element name="anmarkningstext" type="string"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="ByggnadsnamnType">
+        <sequence>
+            <element name="ortid" type="string" minOccurs="0"/>
+            <element name="namn" type="string"/>
+            <element name="namntyp" type="app:NamntypType"/>
+        </sequence>
+    </complexType>
+
+    <element name="Byggnadsandamal" type="app:ByggnadsandamalType" abstract="true"/>
+
+    <complexType name="ByggnadsandamalType" abstract="true">
+        <sequence>
+            <element name="osakertAndamal" type="boolean" minOccurs="0"/>
+            <element name="huvudandamal" type="boolean" minOccurs="0"/>
+        </sequence>
+    </complexType>
+
+    <element name="Bostad" type="app:BostadType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="BostadType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType">
+                <sequence>
+                    <element name="andamal" type="app:BostadsandamalType"/>
+                    <element name="totalBoarea" type="int" minOccurs="0"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <element name="Verksamhet" type="app:VerksamhetType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="VerksamhetType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType"/>
+        </complexContent>
+    </complexType>
+
+    <element name="Ekonomibyggnad" type="app:EkonomibyggnadType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="EkonomibyggnadType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType"/>
+        </complexContent>
+    </complexType>
+
+    <element name="Komplementbyggnad" type="app:KomplementbyggnadType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="KomplementbyggnadType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType"/>
+        </complexContent>
+    </complexType>
+
+    <element name="Industri" type="app:IndustriType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="IndustriType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType">
+                <sequence>
+                    <element name="andamal" type="app:IndustriandamalType"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <element name="Samhallsfunktion" type="app:SamhallsfunktionType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="SamhallsfunktionType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType">
+                <sequence>
+                    <element name="andamal" type="app:SamhallsfunktionsandamalType"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <element name="OvrigByggnad" type="app:OvrigByggnadType" substitutionGroup="app:Byggnadsandamal"/>
+
+    <complexType name="OvrigByggnadType">
+        <complexContent>
+            <extension base="app:ByggnadsandamalType"/>
+        </complexContent>
+    </complexType>
+
+    <complexType name="SkyddsrumType">
+        <complexContent>
+            <extension base="app:UtbytesobjektType">
+                <sequence>
+                    <element name="identitet" type="string"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="EntreType">
+        <complexContent>
+            <extension base="app:UtbytesobjektType">
+                <sequence>
+                    <element name="objektstatus" type="app:ObjektstatusType"/>
+                    <element name="hiss" type="app:JaNejUppgiftsaknasType"/>
+                    <element name="entretyp" type="app:EntretypType"/>
+                    <element name="adressplats" type="app:UUIDType" minOccurs="0"/>
+                    <element name="Lagenhet" type="app:LagenhetType" minOccurs="0" maxOccurs="unbounded">
+                        <annotation>
+                            <documentation>
+                                Detta fält levereras endast vid nedladdning.
+                            </documentation>
+                        </annotation>
+                    </element>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="LagenhetType">
+        <complexContent>
+            <extension base="app:UtbytesobjektType">
+                <sequence>
+                    <element name="lagenhetsnummer" type="string" minOccurs="0"/>
+                    <element name="beslutsdatumForLagenhetsnummer" type="date" minOccurs="0"/>
+                    <element name="underrattelsedatumForLagenhetsnummer" type="date" minOccurs="0"/>
+                    <element name="antalRum" type="int" minOccurs="0"/>
+                    <element name="bostadsarea" type="decimal" minOccurs="0"/>
+                    <element name="lagenhetskategori" type="app:LagenhetskategoriType" minOccurs="0"/>
+                    <element name="kokstyp" type="app:KokstypType" minOccurs="0"/>
+                    <element name="gemensamtKok" type="app:JaNejUppgiftsaknasType" minOccurs="0"/>
+                    <element name="insamlingssatt" type="app:TypAvInsamlingType"/>
+                    <element name="objektstatus" type="app:ObjektstatusType"/>
+                    <element name="Fastighetsreferens" type="app:FastighetsreferensType" minOccurs="0"/>
+                </sequence>
+            </extension>
+        </complexContent>
+    </complexType>
+
+    <complexType name="ByggnadsdelType">
+        <sequence>
+            <element name="insamlingslage" type="app:ByggnadslageType"/>
+            <element name="Byggnadsyta" type="app:ByggnadsytaType"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="ByggnadsytaType">
+        <sequence>
+            <element name="LagesnoggrannhetPlan" type="app:LagesnoggrannhetType" minOccurs="0"/>
+            <element name="LagesnoggrannhetHojd" type="app:LagesnoggrannhetType" minOccurs="0"/>
+            <element name="koordinatsystemPlan" type="string"/>
+            <element name="koordinatsystemHojd" type="string"/>
+            <element name="Yta" type="gml:GeometryPropertyType"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="LagesnoggrannhetType">
+        <sequence>
+            <element name="utvarderingsmetod" type="app:UtvarderingsmetodType" minOccurs="0"/>
+            <element name="ingenInformation" type="app:IngenInformationType" minOccurs="0"/>
+            <element name="Resultat" type="app:ResultatType" minOccurs="0"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="ResultatType">
+        <sequence>
+            <element name="statistiskMetod" type="app:StatistisktMattType"/>
+            <element name="varde" type="decimal"/>
+            <element name="vardeenhet" type="app:MattenhetType"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="RegisterenhetsreferensArrayPropertyType">
+        <sequence>
+            <element name="Registerenhetsreferens" type="app:RegisterenhetsreferensType" minOccurs="0"
+                     maxOccurs="unbounded"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="RegisterenhetsreferensPropertyType">
+        <sequence>
+            <element name="Registerenhetsreferens" type="app:RegisterenhetsreferensType"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="RegisterenhetsreferensType">
+        <sequence>
+            <element name="objektidentitet" type="app:UUIDType"/>
+            <element name="beteckning" type="string" minOccurs="0">
+                <annotation>
+                    <documentation>
+                        Detta fält levereras endast vid direktåtkomst.
+                    </documentation>
+                </annotation>
+            </element>
+            <element name="typ" type="app:RegisterenhetstypType" minOccurs="0">
+                <annotation>
+                    <documentation>
+                        Detta fält levereras endast vid direktåtkomst.
+                    </documentation>
+                </annotation>
+            </element>
+        </sequence>
+    </complexType>
+
+    <complexType name="FastighetsreferensType">
+        <sequence>
+            <element name="objektidentitet" type="app:UUIDType"/>
+            <element name="beteckning" type="string" minOccurs="0">
+                <annotation>
+                    <documentation>
+                        Detta fält levereras endast vid direktåtkomst.
+                    </documentation>
+                </annotation>
+            </element>
+        </sequence>
+    </complexType>
+
+    <complexType name="ByggnadsreferensType">
+        <sequence>
+            <element name="objektidentitet" type="app:UUIDType"/>
+        </sequence>
+    </complexType>
+
+    <complexType name="UtbytesobjektType" abstract="true">
+        <sequence>
+            <element name="objektidentitet" type="app:UUIDType"/>
+            <element name="objektversion" type="int"/>
+            <element name="versionGiltigFran" type="dateTime" minOccurs="0"/>
+        </sequence>
+    </complexType>
+
+    <simpleType name="UUIDType">
+        <restriction base="string">
+            <pattern value="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="ByggnadsanmarkningstypType">
+        <restriction base="string">
+            <enumeration value="Belägen på oidentifierat område"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="NamntypType">
+        <restriction base="string">
+            <enumeration value="Huvudnamn topografi"/>
+            <enumeration value="Övrigt namn topografi"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="BostadsandamalType">
+        <restriction base="string">
+            <enumeration value="Småhus friliggande"/>
+            <enumeration value="Småhus kedjehus"/>
+            <enumeration value="Småhus radhus"/>
+            <enumeration value="Småhus med flera lägenheter"/>
+            <enumeration value="Flerfamiljshus"/>
+            <enumeration value="Ospecificerad"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="IndustriandamalType">
+        <restriction base="string">
+            <enumeration value="Industrihotell"/>
+            <enumeration value="Metall- eller maskinindustri"/>
+            <enumeration value="Textilindustri"/>
+            <enumeration value="Trävaruindustri"/>
+            <enumeration value="Annan tillverkningsindustri"/>
+            <enumeration value="Övrig industribyggnad"/>
+            <enumeration value="Ospecificerad"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="SamhallsfunktionsandamalType">
+        <restriction base="string">
+            <enumeration value="Badhus"/>
+            <enumeration value="Brandstation"/>
+            <enumeration value="Busstation"/>
+            <enumeration value="Djursjukhus"/>
+            <enumeration value="Vårdcentral"/>
+            <enumeration value="Högskola"/>
+            <enumeration value="Ishall"/>
+            <enumeration value="Järnvägsstation"/>
+            <enumeration value="Kommunhus"/>
+            <enumeration value="Kriminalvårdsanstalt"/>
+            <enumeration value="Kulturbyggnad"/>
+            <enumeration value="Multiarena"/>
+            <enumeration value="Polisstation"/>
+            <enumeration value="Ridhus"/>
+            <enumeration value="Samfund"/>
+            <enumeration value="Sjukhus"/>
+            <enumeration value="Skola"/>
+            <enumeration value="Sporthall"/>
+            <enumeration value="Universitet"/>
+            <enumeration value="Ospecificerad"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="ObjektstatusType">
+        <restriction base="string">
+            <enumeration value="Planerad"/>
+            <enumeration value="Gällande"/>
+            <enumeration value="Gällande under utredning"/>
+            <enumeration value="Avregistrerad"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="EntretypType">
+        <restriction base="string">
+            <enumeration value="Bostadsadress"/>
+            <enumeration value="Bostadsadress med registrerad lägenhet"/>
+            <enumeration value="Butiksadress"/>
+            <enumeration value="Besöksadress"/>
+            <enumeration value="Leveransadress"/>
+            <enumeration value="Uppgift saknas"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="JaNejUppgiftsaknasType">
+        <restriction base="string">
+            <enumeration value="Ja"/>
+            <enumeration value="Nej"/>
+            <enumeration value="Uppgift saknas"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="LagenhetskategoriType">
+        <restriction base="string">
+            <enumeration value="Vanlig bostadslägenhet"/>
+            <enumeration value="Specialbostad för äldre eller funktionshindrade"/>
+            <enumeration value="Studentbostad"/>
+            <enumeration value="Övrig specialbostad"/>
+            <enumeration value="Uppgift saknas"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="KokstypType">
+        <restriction base="string">
+            <enumeration value="Kök"/>
+            <enumeration value="Kokvrå"/>
+            <enumeration value="Kokskåp"/>
+            <enumeration value="Köksutrustning saknas"/>
+            <enumeration value="Uppgift saknas"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="TypAvInsamlingType">
+        <restriction base="string">
+            <enumeration value="On-lineregistrering"/>
+            <enumeration value="Satsvis laddning från fil"/>
+            <enumeration value="Skannad blankett"/>
+            <enumeration value="Annan uppgiftslämning"/>
+            <enumeration value="Uppläggning från handläggningssystem"/>
+            <enumeration value="Webbformulär"/>
+            <enumeration value="Uppläggning från register"/>
+            <enumeration value="Uppgift saknas"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="ByggnadslageType">
+        <restriction base="string">
+            <enumeration value="Ospecificerad"/>
+            <enumeration value="Fasad"/>
+            <enumeration value="Takkant"/>
+            <enumeration value="Illustrativt läge"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="RegisterenhetstypType">
+        <restriction base="string">
+            <enumeration value="Fastighet"/>
+            <enumeration value="Samfällighet"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="UtvarderingsmetodType">
+        <restriction base="string">
+            <enumeration value="Indirekt mätmetod"/>
+            <enumeration value="Okänd"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="StatistisktMattType">
+        <restriction base="string">
+            <enumeration value="Medelfel"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="MattenhetType">
+        <restriction base="string">
+            <enumeration value="Meter"/>
+        </restriction>
+    </simpleType>
+
+    <simpleType name="IngenInformationType">
+        <restriction base="string">
+            <enumeration value="Ja"/>
+        </restriction>
+    </simpleType>
+</schema>

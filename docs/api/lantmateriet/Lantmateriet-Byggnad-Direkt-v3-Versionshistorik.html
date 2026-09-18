@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1">
+  <link rel="icon" href="/dokument/projects/byggnad-direkt/released/3.0/_scroll_external/other/1e6d68de3c9e/global.logo-api-v2-modificationdate-1370382264000-version-2">
+  <!-- Primary Meta Tags -->
+  <meta name="exp-export-timestamp" content="2026-06-08T09:51:27.618+0200">
+  <meta name="exp-page-id" content="2798356381">
+  <meta name="exp-page-title" content="Versionshistorik">
+  <meta name="exp-page-version" content="1">
+  <meta name="exp-page-scroll-page-id" content="7079bafca9cbe37036688566383778c4">
+  <meta name="exp-page-created" content="2026-06-08T09:50:18.036+0200">
+  <meta name="exp-page-last-modified" content="2026-06-08T09:50:18.036+0200">
+  <meta name="exp-page-labels" content="">
+  <meta name="exp-page-context-keys" content="">
+  <meta name="exp-space-key" content="BYGGNADDIR">
+  <meta name="exp-space-title" content="Byggnad Direkt">
+  <!-- Additional Meta Tags -->
+  <meta name="exp-document-id" content="2785284992">
+  <meta name="exp-document-title" content="Byggnad Direkt">
+  <meta name="exp-document-summary" content="">
+  <meta name="exp-version-status" content="">
+  <meta name="exp-version-id" content="d124e59178210f9cad8c8457bf0159db">
+  <meta name="exp-version-name" content="3.0">
+  <meta name="exp-version-description" content="Exporterad 2026-06-08">
+  <meta name="exp-version-date" content="">
+  <meta name="exp-variant-id" content="">
+  <meta name="exp-variant-name" content="">
+  <meta name="exp-variant-description" content="">
+  <meta name="exp-language-code" content="">
+  <meta name="exp-language-name" content="">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/app.css">
+  <link rel="stylesheet" href="/dokument/projects/byggnad-direkt/released/3.0/css/image-dimensions.css">
+  <link href="/dokument/projects/byggnad-direkt/released/3.0/css/custom.css" id="theme-asset-custom-css" rel="stylesheet">
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/custom.js" id="theme-asset-custom-js"></script>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/search.js"></script>
+  <script id="search-worker" type="javascript/worker">
+    onmessage = function(event) {
+        // dispatch events to handling functions
+        var message = event.data;
+
+        if ((message.type === 'setup') && message.baseUrl) {
+            setup(message.baseUrl);
+        }
+
+        if (message.type === 'search-request') {
+            search(message.query);
+        }
+    }
+
+    var searchIndex;
+
+    function setup(baseUrl) {
+        importScripts(
+            baseUrl + 'js/lunr.js',
+            baseUrl + 'js/lunr-index.js',
+            baseUrl + 'js/lunr-data.js'
+        );
+        try {
+            // load lunr-extras if it exists, which contains language-specific files for languages other than english
+            importScripts(baseUrl + 'js/lunr-extras.js');
+        } catch (e) {}
+        searchIndex = lunr.Index.load(lunrIndex);
+    }
+
+    function search(query) {
+        var searchHits = searchIndex.search(query);
+        var results = searchHits.map(function (result) {
+            return lunrData.filter(function (d) {
+                return d.id === result.ref;
+            })[0]
+        });
+        postMessage({ type: 'search-results', results: results, query: query });
+    }
+</script>
+  <title>Versionshistorik</title>
+  <meta name="generator" content="Scroll HTML Exporter / K15t GmbH">
+  <meta name="exp-content-hash" content="12076386107bf823c7efb4135d33b697f459f2d16fcb740dea4951b6738d2dac">
+  <link rel="stylesheet" href="/dokument/css/screen-local-optionals.css">
+  <link rel="stylesheet" href="/dokument/css/geotorget.css">
+  <link rel="stylesheet" href="/dokument/css/itm-joker.css">
+  <link rel="stylesheet" href="/dokument/css/dokuwiki.css">
+  <link rel="stylesheet" href="/dokument/css/prism.css">
+ </head>
+ <body id="Versionshistorik-top" data-pageid="2798356381" data-confluence-editor-version="v1" data-confluence-deployment-type="DATACENTER">
+  <div class="exp-grid-container">
+   <main class="exp-content">
+    <article role="article">
+     <header>
+      <h1 class="article-heading scroll-h1 scroll-original-h1 scroll-relative-h1 scroll-custom-section-heading scroll-document-section-heading" role="heading" data-scroll-heading-rank="1" data-scroll-original-heading-rank="1" data-scroll-relative-heading-rank="1" id="no-src_generated-id-4e91b4205369731fa33569588cbbf794094a4986bf896589bc8fd98642e6718e"><span class="scroll-document-section-heading-counter" role="none"></span><span class="scroll-document-section-heading-text" role="none"> Versionshistorik </span></h1>
+     </header>
+     <section class="page" id="content" role="main">
+      <div id="main-content" class="wiki-content article-content js-tocBot-content">
+       <p><strong>Byggnad Direkt v.3.0</strong></p>
+       <p>2025-02-03</p>
+       <ul style="text-align: left;">
+        <li>Produkten blir avgiftsfri.</li>
+        <li><span style="color:var(--ds-text,#333333);">Lagt till autentiseringsmetoden Basic <span style="color:var(--ds-text,#333333);">Autentisering</span>.</span></li>
+       </ul>
+       <p><strong>Byggnad Direkt v.3.0</strong></p>
+       <p style="margin-left: 40.0px;">Tillgänglig i verifieringsmiljö: 2023-03-01</p>
+       <p style="margin-left: 40.0px;">Tillgänglig i produktionsmiljö: 2023-03-01</p>
+      </div>
+     </section>
+    </article>
+   </main>
+   <nav class="exp-sidebar-toc js-tocBot">
+    <!-- content generated by toc.js  -->
+   </nav>
+   <div class="exp-scroll-to-top-container">
+    <a href="/dokument/projects/byggnad-direkt/released/3.0/#Versionshistorik-top" class="exp-scroll-to-top-link">↑ Back to top</a>
+   </div>
+  </div>
+  <dialog class="exp-lightbox-container" aria-modal="true">
+   <div class="lightbox-toolbar">
+    <button type="button" class="exp-lightbox-close">
+     <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+      <path fill="currentColor" d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+     </svg>
+    </button>
+   </div>
+   <div class="lightbox-content content"></div>
+  </dialog>
+  <template id="exp-lightbox-wrapper-template">
+   <div class="exp-lightbox-wrapper">
+    <div class="exp-lightbox-toggle">
+     <button type="button" class="exp-lightbox-close">
+      <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 -960 960 960" aria-hidden="true">
+       <path fill="currentColor" d="M120-120v-320h80v184l504-504H520v-80h320v320h-80v-184L256-200h184v80H120Z" />
+      </svg>
+     </button>
+    </div>
+   </div>
+  </template>
+  <script src="/dokument/projects/byggnad-direkt/released/3.0/js/tocbot.min.js"></script>
+  <script src="/dokument/js/prism.js"></script>
+ </body>
+</html>

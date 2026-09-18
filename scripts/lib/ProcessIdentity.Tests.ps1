@@ -132,6 +132,128 @@ $ancestors = Get-AncestorCommandLines -StartProcessId 59900 -Snapshot $fullSnap
 $identity = Resolve-ProjectIdentity -CommandLine 'node --enable-source-maps dist/src/main.js' -AncestorCommandLines $ancestors
 Assert-Equal -Expected 'SAME_PROJECT' -Actual $identity -TestName 'DEL A-regressionstest: bakat backend-fynd klassificeras korrekt som SAME_PROJECT'
 
+Write-Host "`n=== Get-ProcessComponents / Get-ComponentRootProcessIds / Resolve-ComponentIdentity (BRF-INFRA-001) ===" -ForegroundColor Cyan
+
+# 16. DEL A/BRF-INFRA-001-regressionstest: EXAKT den verkliga, live-observerade
+#     kedjan (2026-09-04) - pwsh-wrapper -> npm -> cmd -> nest.js watch -> cmd
+#     -> node (portagaren). De TVA "genomgangs"-hoppen (npm-cli.js, cmd.exe)
+#     har INGEN BRF-Portalen-sokvag i sin EGEN kommandorad - detta ar exakt
+#     buggen som gjorde att den gamla Stop-ProcessTree (bara nedat fran
+#     portagaren) aldrig hittade/dodade watch-roten.
+$watchChainSnap = @(
+    [pscustomobject]@{ ProcessId = 48192; ParentProcessId = 49620; CommandLine = "pwsh.exe -NoExit -Command cd 'C:\Projekt\BRF-Portalen\backend'; npm run start:dev" },
+    [pscustomobject]@{ ProcessId = 45760; ParentProcessId = 48192; CommandLine = 'node npm-cli.js run start:dev' },
+    [pscustomobject]@{ ProcessId = 42776; ParentProcessId = 45760; CommandLine = 'cmd.exe /d /s /c "nest start --watch"' },
+    [pscustomobject]@{ ProcessId = 34068; ParentProcessId = 42776; CommandLine = 'node "C:\Projekt\BRF-Portalen\backend\node_modules\.bin\..\@nestjs\cli\bin\nest.js" start --watch' },
+    [pscustomobject]@{ ProcessId = 23816; ParentProcessId = 34068; CommandLine = 'cmd.exe /d /s /c "node dist\src\main"' },
+    [pscustomobject]@{ ProcessId = 2684;  ParentProcessId = 23816; CommandLine = 'node --enable-source-maps C:\Projekt\BRF-Portalen\backend\dist\src\main' },
+    # En helt orelaterad process (t.ex. en annan lokal pwsh-session) - ska INTE dras in.
+    [pscustomobject]@{ ProcessId = 24480; ParentProcessId = 4792;  CommandLine = 'pwsh' }
+)
+$components = Get-ProcessComponents -Snapshot $watchChainSnap
+Assert-Equal -Expected 2 -Actual $components.Count -TestName 'Tva separata komponenter hittade (watch-kedjan + den orelaterade pwsh-sessionen)'
+
+$watchComponent = $components | Where-Object { $_.ProcessIds -contains 2684 }
+Assert-Equal -Expected 6 -Actual $watchComponent.ProcessIds.Count -TestName 'Watch-kedjans komponent innehaller samtliga 6 medlemmar (inklusive de tva markorlosa genomgangshoppen)'
+
+$roots = Get-ComponentRootProcessIds -ComponentMembers $watchComponent.Members
+Assert-Equal -Expected 1 -Actual $roots.Count -TestName 'Exakt en rot hittad for watch-kedjan'
+Assert-Equal -Expected 48192 -Actual $roots[0] -TestName 'Roten ar pwsh-wrappern (48192), INTE portagaren (2684) - detta ar sjalva fixen'
+
+$watchIdentity = Resolve-ComponentIdentity -ComponentMembers $watchComponent.Members
+Assert-Equal -Expected 'SAME_PROJECT' -Actual $watchIdentity -TestName 'Hela watch-komponenten klassificeras SAME_PROJECT trots att tva medlemmar saknar markoren i sin EGEN kommandorad'
+
+$unrelatedComponent = $components | Where-Object { $_.ProcessIds -contains 24480 }
+Assert-Equal -Expected 1 -Actual $unrelatedComponent.ProcessIds.Count -TestName 'Den orelaterade processen bildar sin egen, ensamma komponent'
+Assert-Equal -Expected 'UNKNOWN' -Actual (Resolve-ComponentIdentity -ComponentMembers $unrelatedComponent.Members) -TestName 'Orelaterad, markorlos komponent -> UNKNOWN (dodas aldrig)'
+
+# 17. Sakerhetstest (DEL 19/25): en komponent dar BADE BRF- och
+#     Stadsnatsportalen-markorer forekommer nagonstans (t.ex. en delad
+#     interaktiv foralder-shell anvand for bada projekten) -> UNKNOWN,
+#     ALDRIG en gissning om vilken sida som "racknas".
+$mixedSnap = @(
+    [pscustomobject]@{ ProcessId = 1; ParentProcessId = 0; CommandLine = 'pwsh.exe' },
+    [pscustomobject]@{ ProcessId = 2; ParentProcessId = 1; CommandLine = "node C:\Projekt\BRF-Portalen\backend\dist\src\main" },
+    [pscustomobject]@{ ProcessId = 3; ParentProcessId = 1; CommandLine = "node C:\Projekt\Stadsnatsportalen\backend\dist\src\main" }
+)
+$mixedComponents = Get-ProcessComponents -Snapshot $mixedSnap
+Assert-Equal -Expected 1 -Actual $mixedComponents.Count -TestName 'Delad foralder binder ihop BRF- och Stadsnat-barnen till EN komponent'
+Assert-Equal -Expected 'UNKNOWN' -Actual (Resolve-ComponentIdentity -ComponentMembers $mixedComponents[0].Members) -TestName 'Komponent med BADA projektmarkorer -> UNKNOWN (fail-safe, ror aldrig)'
+
+# 18. En komponent med ENDAST Stadsnatsportalen-markorer -> OTHER_PROJECT (aldrig dodas av BRF-scripten).
+$otherOnlySnap = @(
+    [pscustomobject]@{ ProcessId = 10; ParentProcessId = 0;  CommandLine = 'pwsh.exe' },
+    [pscustomobject]@{ ProcessId = 11; ParentProcessId = 10; CommandLine = "node C:\Projekt\Stadsnatsportalen\backend\dist\src\main" }
+)
+$otherComponents = Get-ProcessComponents -Snapshot $otherOnlySnap
+Assert-Equal -Expected 'OTHER_PROJECT' -Actual (Resolve-ComponentIdentity -ComponentMembers $otherComponents[0].Members) -TestName 'Ren Stadsnatsportalen-komponent -> OTHER_PROJECT'
+
+Write-Host "`n=== Get-BrfPortalenProcessFamilies (BRF-INFRA-001) ===" -ForegroundColor Cyan
+
+# 19. Fullt scenario: en CURRENT backend-familj (ager port 4100) + en ORPHAN
+#     backend-familj (samma sorts processer, men ager INGEN port just nu -
+#     motsvarar den verkliga 2026-09-03-fyndet FORE det tog over porten).
+$fullScenarioSnap = @(
+    # Familj A: CURRENT, ager port 4100 (PID 200).
+    [pscustomobject]@{ ProcessId = 100; ParentProcessId = 1;   CommandLine = "pwsh.exe -NoExit -Command cd 'C:\Projekt\BRF-Portalen\backend'; npm run start:dev" },
+    [pscustomobject]@{ ProcessId = 200; ParentProcessId = 100; CommandLine = "node C:\Projekt\BRF-Portalen\backend\dist\src\main" },
+    # Familj B: ORPHAN, samma sorts processer men ager ingen port.
+    [pscustomobject]@{ ProcessId = 300; ParentProcessId = 2;   CommandLine = "pwsh.exe -NoExit -Command cd 'C:\Projekt\BRF-Portalen\backend'; npm run start:dev" },
+    [pscustomobject]@{ ProcessId = 400; ParentProcessId = 300; CommandLine = "node C:\Projekt\BRF-Portalen\backend\dist\src\main" },
+    # Frontend, ager port 3100.
+    [pscustomobject]@{ ProcessId = 500; ParentProcessId = 3;   CommandLine = "pwsh.exe -NoExit -Command cd 'C:\Projekt\BRF-Portalen\frontend'; npm run dev" },
+    [pscustomobject]@{ ProcessId = 600; ParentProcessId = 500; CommandLine = "node C:\Projekt\BRF-Portalen\frontend\node_modules\next\dist\bin\next" },
+    # Frammande, oklassificerbar process - ska aldrig rapporteras som orphan.
+    [pscustomobject]@{ ProcessId = 700; ParentProcessId = 4;   CommandLine = "node some-other-tool.js" }
+)
+$families = Get-BrfPortalenProcessFamilies -Snapshot $fullScenarioSnap -Port3100OwnerPid 600 -Port4100OwnerPid 200
+Assert-Equal -Expected 4 -Actual $families.Count -TestName 'Fyra familjer hittade (current backend, orphan backend, current frontend, frammande)'
+
+$currentBackend = $families | Where-Object { $_.ProcessIds -contains 200 }
+Assert-Equal -Expected 'backend' -Actual $currentBackend.PortRole -TestName 'Familj A klassificerad som backend (ager port 4100)'
+Assert-Equal -Expected $false -Actual $currentBackend.IsOrphan -TestName 'Familj A (ager en port) ar INTE en orphan'
+
+$orphanBackend = $families | Where-Object { $_.ProcessIds -contains 400 }
+Assert-Equal -Expected 'none' -Actual $orphanBackend.PortRole -TestName 'Familj B ager ingen port'
+Assert-Equal -Expected $true -Actual $orphanBackend.IsOrphan -TestName 'Familj B (SAME_PROJECT, ingen port) ar korrekt en ORPHAN'
+Assert-Equal -Expected 'SAME_PROJECT' -Actual $orphanBackend.Identity -TestName 'Familj B klassificerad SAME_PROJECT (sakert att stada)'
+
+$foreign = $families | Where-Object { $_.ProcessIds -contains 700 }
+Assert-Equal -Expected $false -Actual $foreign.IsOrphan -TestName 'Frammande/UNKNOWN-process rapporteras ALDRIG som en BRF-orphan'
+
+# 19b. Regressionstest for ett verkligt fynd under DENNA sprints egna tester:
+#      PowerShell packar automatiskt upp en array med EXAKT ETT
+#      [PSCustomObject]-element till bara elementet sjalvt vid retur -
+#      $result.Count blev tomt istallet for 1. Bade Get-ProcessComponents
+#      och Get-BrfPortalenProcessFamilies maste explicit bevara array-formen
+#      (unary komma vid return) aven for exakt ett trafffynd.
+$singleFamilySnap = @(
+    [pscustomobject]@{ ProcessId = 900; ParentProcessId = 5;   CommandLine = "pwsh.exe -NoExit -Command cd 'C:\Projekt\BRF-Portalen\backend'; npm run start:dev" },
+    [pscustomobject]@{ ProcessId = 901; ParentProcessId = 900; CommandLine = "node C:\Projekt\BRF-Portalen\backend\dist\src\main" }
+)
+$singleFamily = Get-BrfPortalenProcessFamilies -Snapshot $singleFamilySnap -Port3100OwnerPid -1 -Port4100OwnerPid 901
+Assert-Equal -Expected 1 -Actual $singleFamily.Count -TestName 'Get-BrfPortalenProcessFamilies bevarar array-formen aven for EXAKT en familj (regression)'
+Assert-Equal -Expected 'backend' -Actual $singleFamily[0].PortRole -TestName 'Enda familjens portroll lasbar via index [0] utan uppackningsfel'
+
+$singleComponent = Get-ProcessComponents -Snapshot $singleFamilySnap
+Assert-Equal -Expected 1 -Actual $singleComponent.Count -TestName 'Get-ProcessComponents bevarar array-formen aven for EXAKT en komponent (regression)'
+
+Write-Host "`n=== Stop-ProcessFamily safety guard (BRF-INFRA-001 DEL 19/24 - anropar ALDRIG Stop-Process i detta test) ===" -ForegroundColor Cyan
+
+# 20. Sakerhetsspärren: Stop-ProcessFamily VAGRAR (kastar undantag) for en
+#     familj som inte redan ar verifierad SAME_PROJECT - INNAN nagot
+#     Stop-Process-anrop nagonsin hinner goras. Detta testas HELT UTAN att
+#     paverka nagon riktig process (undantaget kastas fore forsta anropet).
+$fakeOtherFamily = [pscustomobject]@{ Identity = 'OTHER_PROJECT'; RootProcessIds = @(999999); ProcessIds = @(999999) }
+$threw = $false
+try { Stop-ProcessFamily -Family $fakeOtherFamily } catch { $threw = $true }
+Assert-True -Condition $threw -TestName 'Stop-ProcessFamily kastar undantag for OTHER_PROJECT - vagrar innan nagon Stop-Process anropas'
+
+$fakeUnknownFamily = [pscustomobject]@{ Identity = 'UNKNOWN'; RootProcessIds = @(999998); ProcessIds = @(999998) }
+$threw2 = $false
+try { Stop-ProcessFamily -Family $fakeUnknownFamily } catch { $threw2 = $true }
+Assert-True -Condition $threw2 -TestName 'Stop-ProcessFamily kastar undantag for UNKNOWN - vagrar innan nagon Stop-Process anropas'
+
 Write-Host "`n=== Resultat ===" -ForegroundColor Cyan
 Write-Host "Godkanda: $script:passed" -ForegroundColor Green
 Write-Host "Misslyckade: $script:failures" -ForegroundColor $(if ($script:failures -gt 0) { 'Red' } else { 'Green' })

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { BrfCandidateService } from './brf-candidate.service';
+import { ScbDiscrepancyService } from './scb-discrepancy.service';
 import { BrfPopulationDiscoveryService } from './brf-population-discovery.service';
 import { DiscoveryScopeAuthorizationService } from './discovery-scope-authorization.service';
 import { BolagsverketCandidateVerificationService } from './verification/bolagsverket-candidate-verification.service';
@@ -10,6 +11,7 @@ import {
   PopulationProvider,
   PopulationFetchResult,
   PopulationRecordInput,
+  emptyPopulationFetchQuality,
 } from './providers/population-provider.interface';
 import { BrfPopulationSource } from '../../generated/prisma/client';
 
@@ -74,6 +76,10 @@ function verificationResult(
     bolagsverketOrganisationForm: null,
     bolagsverketOrganisationFormKod: 'BRF',
     bolagsverketRawOrganisationNumber: null,
+    bolagsverketStreet: null,
+    bolagsverketPostalCode: null,
+    bolagsverketPostalCity: null,
+    bolagsverketCareOf: null,
     nameComparison: null,
     nameConflict: false,
     errorMessage: null,
@@ -104,6 +110,31 @@ class FakePopulationProvider implements PopulationProvider {
 
   setResult(municipality: string, result: PopulationFetchResult) {
     this.resultsByMunicipality.set(municipality, result);
+  }
+}
+
+/**
+ * BRF-019J: preview-jobb körs fire-and-forget i bakgrunden (samma mönster
+ * som discovery/BulkDiscovery) - ett test kan inte `await` starten direkt.
+ * Pollar den PERSISTERADE raden (exakt som en riktig HTTP-poller skulle)
+ * tills den når ett slutgiltigt status, istället för att gissa på ett
+ * fast antal microtask-flushes.
+ */
+async function waitForTerminalPreviewStatus(
+  service: BrfPopulationDiscoveryService,
+  id: string,
+  timeoutMs = 5000,
+) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const run = await service.getPreviewRun(id);
+    if (run.status !== 'PENDING' && run.status !== 'RUNNING') return run;
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Preview-run ${id} nådde inget slutstatus inom ${timeoutMs}ms (senast: ${run.status}).`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
 
@@ -208,7 +239,10 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
     ),
   ) {
     const provider = new FakePopulationProvider(resultsByMunicipality);
-    const candidateService = new BrfCandidateService(prisma);
+    const candidateService = new BrfCandidateService(
+      prisma,
+      new ScbDiscrepancyService(prisma, null),
+    );
     const scopeAuthorization = new DiscoveryScopeAuthorizationService(prisma);
     const service = new BrfPopulationDiscoveryService(
       prisma,
@@ -267,35 +301,53 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
               },
             ],
             datasetVersion: null,
+            quality: emptyPopulationFetchQuality(),
+            errorSamples: [],
+            cancelled: false,
           },
         ],
       ]),
     );
 
-    const preview = await service.preview(municipality);
+    // BRF-019J DEL 4/5: preview är nu ett persistent, asynkront jobb -
+    // startPreview() returnerar OMEDELBART (PENDING); vi väntar in
+    // bakgrundskörningen direkt (ingen HTTP-lager i detta test) och läser
+    // sedan tillbaka det PERSISTERADE resultatet, exakt som en poller skulle.
+    const { id } = await service.startPreview(municipality);
+    expect(id).toBeTruthy();
+    const preview = await waitForTerminalPreviewStatus(service, id);
+    expect(preview.status).toBe('COMPLETED');
     expect(preview.populationCount).toBe(2);
     expect(preview.existingMatchCount).toBe(1);
     expect(preview.newCandidateCount).toBe(1);
     expect(preview.conflictCount).toBe(0);
-    // BRF-019H DEL 4: read-only detaljlista över de nya kandidaterna.
-    expect(preview.newCandidates).toEqual([
+    expect(preview.sampleCount).toBe(1);
+    expect(preview.sampleTruncated).toBe(false);
+
+    const items = await service.getPreviewItems(id);
+    expect(items.matches).toEqual([
       {
         name: 'Brf Helt Ny',
         organisationNumber: orgB,
-        source: 'SVENSKBRF_DIRECTORY',
+        sourceUrl: null,
         matchResult: 'NEW',
       },
     ]);
-    expect(preview.newCandidatesTruncated).toBe(false);
+    expect(items.sampleTruncated).toBe(false);
 
+    // §DEL 22: preview skriver ALDRIG en BrfCandidate/Brf - bara sin egen
+    // run/sample-data (verkställt även av en DB-trigger, se
+    // brf-population-preview.integration.spec.ts).
     const candidateCountAfter = await prisma.brfCandidate.count({
       where: { municipality },
     });
-    expect(candidateCountAfter).toBe(0); // preview skriver ALDRIG till databasen
-    const runCountAfter = await prisma.brfPopulationDiscoveryRun.count({
-      where: { scopeValue: municipality },
-    });
-    expect(runCountAfter).toBe(0);
+    expect(candidateCountAfter).toBe(0);
+    const previewRunRow =
+      await prisma.brfPopulationDiscoveryRun.findUniqueOrThrow({
+        where: { id },
+      });
+    expect(previewRunRow.mode).toBe('PREVIEW');
+    createdRunIds.push(id);
   });
 
   it('start (via execute) skapar BrfCandidate ENDAST för NEW/IDENTITY_CONFLICT, aldrig för EXACT_MATCH', async () => {
@@ -345,6 +397,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
               },
             ],
             datasetVersion: null,
+            quality: emptyPopulationFetchQuality(),
+            errorSamples: [],
+            cancelled: false,
           },
         ],
       ]),
@@ -421,6 +476,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
               },
             ],
             datasetVersion: null,
+            quality: emptyPopulationFetchQuality(),
+            errorSamples: [],
+            cancelled: false,
           },
         ],
       ]),
@@ -477,6 +535,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
         },
       ],
       datasetVersion: null,
+      quality: emptyPopulationFetchQuality(),
+      errorSamples: [],
+      cancelled: false,
     };
     const { service } = buildService(new Map([[municipality, fetchResult]]));
 
@@ -550,6 +611,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
         },
       ],
       datasetVersion: null,
+      quality: emptyPopulationFetchQuality(),
+      errorSamples: [],
+      cancelled: false,
     };
     const { service, candidateService } = buildService(
       new Map([[municipality, fetchResult]]),
@@ -619,6 +683,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
         },
       ],
       datasetVersion: null,
+      quality: emptyPopulationFetchQuality(),
+      errorSamples: [],
+      cancelled: false,
     };
     const { service, candidateService } = buildService(
       new Map([[municipality, fetchResult]]),
@@ -691,6 +758,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
         },
       ],
       datasetVersion: null,
+      quality: emptyPopulationFetchQuality(),
+      errorSamples: [],
+      cancelled: false,
     };
     const { service, candidateService } = buildService(
       new Map([[municipality, fetchResult]]),
@@ -746,7 +816,10 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
       organisationNumber: uniqueOrgNumber(seed + 99),
       municipality,
     });
-    const candidateService = new BrfCandidateService(prisma);
+    const candidateService = new BrfCandidateService(
+      prisma,
+      new ScbDiscrepancyService(prisma, null),
+    );
 
     const created = await prisma.brfCandidate.create({
       data: {
@@ -810,6 +883,9 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
         },
       ],
       datasetVersion: null,
+      quality: emptyPopulationFetchQuality(),
+      errorSamples: [],
+      cancelled: false,
     };
     const { service } = buildService(new Map([[municipality, fetchResult]]));
     const run = await prisma.brfPopulationDiscoveryRun.create({
@@ -841,13 +917,23 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
   });
 
   it('BRF-019I DEL 5/16: getConfig() speglar den FAKTISKA, persistenta authorization-listan (Partille OCH Mölndal, backfyllda), inte en föråldrad UI-hårdkodning', async () => {
+    // BRF-021B2 DEL 0: getConfig() läser MEDVETET direkt från den delade,
+    // PERSISTENTA DiscoveryScopeAuthorization-tabellen (se kommentaren i
+    // getConfig() - "backend är alltid source of truth", inte en
+    // hårdkodad allowlist). Den tabellen växer legitimt över tid i takt med
+    // riktig produktionsanvändning (t.ex. Askersund aktiverades under
+    // BRF-021A:s riktiga pilot) - ett exakt `toEqual` mot en sluten lista
+    // härifrån är alltså en felaktig testdesign, inte en kodbugg: det
+    // antar ett fruset universum i en tabell som ARKITEKTUR-MÄSSIGT ska
+    // kunna växa. Testet kontrollerar därför bara att de rader DENNA
+    // beskrivnings egna scenario handlar om (Partille/Mölndal) verkligen
+    // är aktiverade - inte att de är de ENDA raderna i en delad dev-databas.
     const { service } = buildService();
     const config = await service.getConfig();
     expect(config.previewEnabled).toBe(true);
-    expect(config.productionAllowedMunicipalities.sort()).toEqual([
-      'Mölndal',
-      'Partille',
-    ]);
+    expect(config.productionAllowedMunicipalities).toEqual(
+      expect.arrayContaining(['Mölndal', 'Partille']),
+    );
   });
 
   it('BRF-019H DEL 1: start() blockerar INTE Mölndal (godkänd sedan BRF-019F, nu via DiscoveryScopeAuthorization) - samma authorization som getConfig()', async () => {
@@ -981,7 +1067,10 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
     let candidateService: BrfCandidateService;
 
     beforeAll(async () => {
-      candidateService = new BrfCandidateService(prisma);
+      candidateService = new BrfCandidateService(
+        prisma,
+        new ScbDiscrepancyService(prisma, null),
+      );
       await prisma.brfCandidate.createMany({
         data: [
           {
@@ -1152,7 +1241,10 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
       fakeVerification: FakeVerificationService,
     ) {
       const provider = new FakePopulationProvider(resultsByMunicipality);
-      const candidateService = new BrfCandidateService(prisma);
+      const candidateService = new BrfCandidateService(
+        prisma,
+        new ScbDiscrepancyService(prisma, null),
+      );
       const scopeAuthorization = new DiscoveryScopeAuthorizationService(prisma);
       const service = new BrfPopulationDiscoveryService(
         prisma,
@@ -1188,7 +1280,13 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
     function fetchResultFor(
       record: PopulationRecordInput,
     ): PopulationFetchResult {
-      return { records: [record], datasetVersion: null };
+      return {
+        records: [record],
+        datasetVersion: null,
+        quality: emptyPopulationFetchQuality(),
+        errorSamples: [],
+        cancelled: false,
+      };
     }
 
     function newRecord(
@@ -1359,6 +1457,43 @@ describe('BRF-019B: Population Discovery + BrfCandidate (integrationstest mot de
       expect(candidate.verificationOutcome).toBe('NOT_VERIFIABLE');
       expect(candidate.identityConfidence).toBe('LOW');
       expect(fake.calls).toEqual([]); // inget nätverksanrop
+    });
+
+    it('BRF-055B DEL 7: Bolagsverkets registrerade adress (street/postalCode/postalCity/careOf) persisteras på BrfCandidate vid VERIFIED_BRF', async () => {
+      const seed = Date.now() + 23500;
+      const municipality = `Testkommun-${seed}`;
+      const org = uniqueOrgNumber(seed + 1);
+      const fake = new FakeVerificationService();
+      fake.setResult(
+        org,
+        verificationResult({
+          outcome: 'VERIFIED_BRF',
+          organisationNumberRequested: org,
+          bolagsverketStreet: 'Box 24016',
+          bolagsverketPostalCode: '40022',
+          bolagsverketPostalCity: 'GÖTEBORG',
+          bolagsverketCareOf: 'c/o Bredablick Förvaltning',
+        }),
+      );
+      const { service } = buildVerifiedService(
+        new Map([
+          [
+            municipality,
+            fetchResultFor(newRecord({ organisationNumber: org })),
+          ],
+        ]),
+        fake,
+      );
+
+      await runOnce(service, municipality);
+
+      const candidate = await prisma.brfCandidate.findFirstOrThrow({
+        where: { municipality },
+      });
+      expect(candidate.bolagsverketStreet).toBe('Box 24016');
+      expect(candidate.bolagsverketPostalCode).toBe('40022');
+      expect(candidate.bolagsverketPostalCity).toBe('GÖTEBORG');
+      expect(candidate.bolagsverketCareOf).toBe('c/o Bredablick Förvaltning');
     });
 
     it('org.nr-mismatch i Bolagsverkets svar -> IDENTITY_CONFLICT, CONFLICT-confidence, INGEN länk till en befintlig Brf', async () => {

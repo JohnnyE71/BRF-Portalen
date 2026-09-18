@@ -6,6 +6,7 @@ const STYLES: Record<ExternalSourceCandidateStatus, string> = {
   REJECTED: "bg-slate-200 text-slate-600",
   CRAWLED: "bg-green-100 text-green-700",
   CRAWL_FAILED: "bg-red-100 text-red-700",
+  SAME_AS_CURRENT: "bg-teal-100 text-teal-700",
 };
 
 export function ExternalSourceCandidateStatusBadge({ status }: { status: ExternalSourceCandidateStatus }) {

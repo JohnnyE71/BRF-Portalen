@@ -8,7 +8,12 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { DocumentCandidateStatus } from '../../../generated/prisma/client';
+import {
+  DiscoveryMethod,
+  DocumentCandidateStatus,
+  DocumentType,
+  IdentityConfidence,
+} from '../../../generated/prisma/client';
 
 export const DOCUMENT_CANDIDATE_SORT_FIELDS = [
   'discoveredAt',
@@ -28,6 +33,30 @@ export class ListDocumentCandidatesDto {
   @IsOptional()
   @IsEnum(DocumentCandidateStatus)
   status?: DocumentCandidateStatus;
+
+  // BRF-028 DEL 3: kommun/typ/år/källa/identitet - filter för att kunna
+  // prioritera HIGH/VERY_HIGH + ANNUAL_REPORT + senaste åren före resten
+  // av kön, utan att bygga en ny granskningsvy.
+  @IsOptional()
+  @IsString()
+  municipality?: string;
+
+  @IsOptional()
+  @IsEnum(DocumentType)
+  documentType?: DocumentType;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  fiscalYear?: number;
+
+  @IsOptional()
+  @IsEnum(IdentityConfidence)
+  identityConfidence?: IdentityConfidence;
+
+  @IsOptional()
+  @IsEnum(DiscoveryMethod)
+  discoveryMethod?: DiscoveryMethod;
 
   @IsOptional()
   @Type(() => Number)

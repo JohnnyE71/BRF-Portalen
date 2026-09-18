@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { STORAGE_PROVIDER } from '../storage/storage-provider.interface';
 import type { StorageProvider } from '../storage/storage-provider.interface';
 import { extractPdfText } from './pdf/pdf-text-extractor';
+import { classifyTextLayerQuality } from './pdf/pdf-text-quality';
 
 /**
  * Kör textextraktion för ett dokument och lagrar resultatet idempotent:
@@ -62,11 +63,18 @@ export class TextExtractionService {
         });
       }
 
+      // BRF-024F DEL 8/9: en konservativ, flersignal-kvalitetsbedömning -
+      // ersätter den tidigare "någon sida hade > 0 tecken"-regeln. Endast
+      // TEXT_LAYER_GOOD räknas som en användbar textextraktion; övriga två
+      // utfall (IMAGE_ONLY_OR_SCANNED/TEXT_LAYER_INSUFFICIENT) betyder båda
+      // "OCR krävs" - se pdf-text-quality.ts för varför de ändå hålls isär.
+      const quality = classifyTextLayerQuality(result.pages);
       return this.prisma.document.update({
         where: { id: documentId },
         data: {
           pageCount: result.pageCount,
-          status: result.hasExtractableText ? 'TEXT_EXTRACTED' : 'OCR_REQUIRED',
+          status:
+            quality === 'TEXT_LAYER_GOOD' ? 'TEXT_EXTRACTED' : 'OCR_REQUIRED',
         },
       });
     } catch {

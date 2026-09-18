@@ -245,7 +245,7 @@ function BulkDiscoveryPageInner() {
   const needsWebsiteHint = selectionMode !== "SELECTED";
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="w-full min-w-0 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Massdiscovery</h1>
@@ -583,8 +583,8 @@ function RunDetailView({
         )}
 
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 text-xs">
-          <Link href="/documents/candidates?status=PENDING" className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700 hover:bg-blue-100">
-            Öppna dokumentkandidater →
+          <Link href="/documents/inbox" className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700 hover:bg-blue-100">
+            Öppna dokumentfynd →
           </Link>
           <Link href="/external-sources/review?status=PENDING" className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700 hover:bg-blue-100">
             Öppna externa källor →

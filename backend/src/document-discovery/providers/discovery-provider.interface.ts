@@ -34,7 +34,25 @@ export interface DiscoveryCandidateInput {
   evidence?: IdentityEvidenceItem[];
 }
 
+/**
+ * BRF-112: valfria styrsignaler till en provider. Bakåtkompatibelt - varje
+ * provider får ignorera dem.
+ */
+export interface DiscoverOptions {
+  /**
+   * De räkenskapsår anroparen aktivt letar efter (central year-policy, se
+   * documents/active-report-years.ts). En provider som stödjer det får
+   * avsluta tidigt när samtliga har en kandidat. Aldrig hårdkodade år.
+   */
+  activeFiscalYears?: readonly number[];
+  /** Om satt fyller BrfWebsiteProvider i sidtelemetri här (mätning/Deep Check). */
+  websiteTelemetry?: import('./brf-website.provider').WebsiteCrawlTelemetry;
+}
+
 export interface DiscoveryProvider {
   readonly method: DiscoveryMethod;
-  discover(brf: BrfForDiscovery): Promise<DiscoveryCandidateInput[]>;
+  discover(
+    brf: BrfForDiscovery,
+    options?: DiscoverOptions,
+  ): Promise<DiscoveryCandidateInput[]>;
 }

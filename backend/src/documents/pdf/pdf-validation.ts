@@ -10,8 +10,20 @@ export function hasPdfMagicBytes(buffer: Buffer): boolean {
   return buffer.subarray(0, PDF_MAGIC_BYTES.length).equals(PDF_MAGIC_BYTES);
 }
 
+/**
+ * BRF-140 STEG 4: normaliserar en Content-Type-header för jämförelse - trim,
+ * lowercase, och parametrar efter ";" (t.ex. "; charset=binary") strimlas
+ * bort. En server kan skicka `Content-Type: application/pdf; charset=binary`
+ * eller `Application/PDF` och mena exakt samma sak som `application/pdf` -
+ * ingen av dessa fick tidigare godkänt av `isPdfMimeType()`s exakta
+ * (skiftlägeskänsliga, parameterkänsliga) strängjämförelse.
+ */
+function normalizeMimeType(mimetype: string | undefined | null): string {
+  return (mimetype ?? '').split(';')[0].trim().toLowerCase();
+}
+
 export function isPdfMimeType(mimetype: string | undefined | null): boolean {
-  return mimetype === 'application/pdf';
+  return normalizeMimeType(mimetype) === 'application/pdf';
 }
 
 /**
@@ -25,7 +37,7 @@ export function isPdfMimeType(mimetype: string | undefined | null): boolean {
 export function isGenericBinaryMimeType(
   mimetype: string | undefined | null,
 ): boolean {
-  return (mimetype ?? '').trim().toLowerCase() === 'application/octet-stream';
+  return normalizeMimeType(mimetype) === 'application/octet-stream';
 }
 
 /**

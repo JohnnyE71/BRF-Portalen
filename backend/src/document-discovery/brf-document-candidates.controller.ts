@@ -1,5 +1,7 @@
-import { Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { DocumentDiscoveryService } from './document-discovery.service';
+import { AddDocumentCandidateDto } from './dto/add-document-candidate.dto';
+import { CreateDocumentCandidatesFromPreviewDto } from './dto/preview-annual-report-discovery.dto';
 
 /**
  * Per-BRF-vy: manuell utlösning av dokumentsökning ("Sök dokument"-knappen
@@ -28,5 +30,30 @@ export class BrfDocumentCandidatesController {
       sortOrder: 'desc',
       pageSize: 100,
     });
+  }
+
+  @Post('candidates')
+  addManualCandidate(
+    @Param('brfId') brfId: string,
+    @Body() dto: AddDocumentCandidateDto,
+  ) {
+    return this.discoveryService.addManualCandidate(brfId, dto);
+  }
+
+  /**
+   * BRF-024C DEL 9/10: kontrollerad kandidatgenerering FRÅN ett explicit
+   * urval av URL:er ur en tidigare read-only preview (`POST
+   * /document-discovery/preview`) - se
+   * DocumentDiscoveryService.createCandidatesFromPreviewSelection().
+   */
+  @Post('candidates/from-preview')
+  createCandidatesFromPreview(
+    @Param('brfId') brfId: string,
+    @Body() dto: CreateDocumentCandidatesFromPreviewDto,
+  ) {
+    return this.discoveryService.createCandidatesFromPreviewSelection(
+      brfId,
+      dto.urls,
+    );
   }
 }

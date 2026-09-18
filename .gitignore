@@ -7,6 +7,10 @@ frontend/out/
 
 # NestJS
 backend/dist/
+# BRF-095: isolerad build-katalog, används för att köra ett fristående
+# .pilot.cli.ts utan att dela backend/dist/ med en samtidig nest-watch-
+# instans (se CLAUDE.md).
+backend/dist-brf095/
 
 # Environment / secrets
 .env
@@ -19,6 +23,11 @@ backend/dist/
 *.p12
 *.pem
 *.key
+
+# Secrets katalog (SCB-klientcertifikat, mottagen dokumentation, m.m.) -
+# exkluderad som HELA katalogen, inte bara enskilda filmönster ovan
+# (BRF-023A DEL 1) - får ALDRIG checkas in.
+secrets/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
@@ -34,6 +43,9 @@ backend/import-logs/
 
 # Bolagsverket-pilotkörningar (BRF-004D, kan innehålla dataurdrag)
 backend/bolagsverket-pilot-logs/
+
+# SCB Företagsregister-inventeringskörningar (BRF-023A, kan innehålla dataurdrag - ALDRIG cert/lösenord)
+backend/scb-business-registry-inventory-logs/
 
 # Logs
 *.log
@@ -60,3 +72,31 @@ Thumbs.db
 backend/sbc-provider-pilot-logs/
 backend/website-coverage-pilot-logs/
 backend/website-document-discovery-pilot-logs/
+
+# BRF-087B: genererad, frusen target-population (kan vara tusentals rader) - inte källkod.
+backend/src/brf/pilot/data/
+
+# BRF-091: samma mönster - genererad, frusen provenance-backfill-target.
+backend/src/documents/pilot/data/
+
+# BRF-094: genererad, reproducerbar audit-output (per-BRF coverage-matris m.m.) - inte källkod.
+BRF-094-output/
+
+# BRF-095: genererad pilot-output (frozen targets m.m.) - inte källkod.
+BRF-095-output/
+
+# BRF-098: genererad source-audit-output (frozen targets, scorecard, findings) - inte källkod, ingen persondata.
+BRF-098-output/
+
+# BRF-099A: genererad telekom-pilotoutput (frusen population, fynd, precision,
+# request-metrics) - inte källkod, ingen persondata.
+BRF-099A-output/
+
+# BRF-099B: genererad kommun-discovery-output (Partille-register, annonser,
+# matchningar, metrics) - inte källkod, ingen persondata.
+BRF-099B-output/
+
+# BRF-144: genererad plan-/audit-output för personKey-backfillen (planer,
+# fingerprint, sharp-audit) - inte källkod. Innehåller styrelsepersoners
+# namn (redan i databasen) - samma försiktighet som övriga *-output-mappar.
+BRF-144-output/

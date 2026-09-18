@@ -1,5 +1,6 @@
 import { ExternalSourceFieldName } from '../../generated/prisma/client';
 import {
+  extractAllEmails,
   extractGenericFields,
   GenericExtractionInput,
 } from './generic-field-extractor';
@@ -224,5 +225,71 @@ describe('extractGenericFields', () => {
     expect(fieldValue(results, ExternalSourceFieldName.MANAGING_AGENT)).toBe(
       'HSB sedan 2010.',
     );
+  });
+});
+
+// ---------------------------------------------------------------------
+// BRF-048 DEL 9: två verkliga, bekräftade extraktionsartefakter hittade i
+// en 80-BRF-kontrollerad discoverykörning - dels en girig toppdomän som
+// svalde in nästa etikett-ord utan mellanslag, dels en icke-avkodad
+// mailto:-länk med en bokstavlig "%20". Se generic-field-extractor.ts:s
+// filkommentarer för den fullständiga motiveringen.
+// ---------------------------------------------------------------------
+describe('extractAllEmails', () => {
+  function input(
+    overrides: Partial<GenericExtractionInput>,
+  ): GenericExtractionInput {
+    return { pageText: '', blocks: [], links: [], ...overrides };
+  }
+
+  it('det verkliga Brf Göteborgshus 37-fyndet: toppdomänen sväljer INTE in ett sammanhängande efterföljande etikett-ord ("styrelsen@37an.netBrev")', () => {
+    const results = extractAllEmails(
+      input({
+        blocks: [{ text: 'styrelsen@37an.netBrev', lines: [], linkTexts: [] }],
+      }),
+    );
+    expect(results.map((r) => r.value)).toEqual(['styrelsen@37an.net']);
+  });
+
+  it('samma artefaktmönster för en annan etikett ("lokal@37an.netTelefon")', () => {
+    const results = extractAllEmails(
+      input({
+        blocks: [{ text: 'lokal@37an.netTelefon', lines: [], linkTexts: [] }],
+      }),
+    );
+    expect(results.map((r) => r.value)).toEqual(['lokal@37an.net']);
+  });
+
+  it('en legitim adress med en gemen toppdomän förkortas INTE (ingen regression)', () => {
+    const results = extractAllEmails(
+      input({
+        blocks: [
+          {
+            text: 'Kontakta styrelsen@brf20.se för frågor.',
+            lines: [],
+            linkTexts: [],
+          },
+        ],
+      }),
+    );
+    expect(results.map((r) => r.value)).toEqual(['styrelsen@brf20.se']);
+  });
+
+  it('det verkliga HSB Grevegården-fyndet: en URL-kodad mellanslagsprefix i en mailto-länk avkodas bort ("%20info@...")', () => {
+    const results = extractAllEmails(
+      input({
+        links: [{ href: 'mailto:%20info@brfgrevegarden.se', text: 'Info' }],
+      }),
+    );
+    expect(results.map((r) => r.value)).toEqual(['info@brfgrevegarden.se']);
+  });
+
+  it('en trasig URL-kodning i en mailto-länk kraschar inte - faller tillbaka till rävärdet', () => {
+    const results = extractAllEmails(
+      input({
+        links: [{ href: 'mailto:info@brf.se%', text: 'Info' }],
+      }),
+    );
+    expect(results).toHaveLength(1);
   });
 });

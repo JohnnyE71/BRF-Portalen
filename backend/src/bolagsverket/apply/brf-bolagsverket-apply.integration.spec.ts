@@ -99,8 +99,20 @@ describe('applyBolagsverketFields (integrationstest mot dev-databasen)', () => {
         createdAt: { gte: testRunStartedAt },
       },
     });
+    // BRF-091 DEL "sourceId-reversion"-incidenten: `type` läggs nu till här
+    // (samma typ SourceReference-städningen ovan redan filtrerar på) - utan
+    // den avgränsningen matchade denna rad VARJE föräldralös Source-rad i
+    // hela den delade dev-databasen, oavsett typ, så snart den skapats efter
+    // `testRunStartedAt` - inklusive t.ex. en samtidig `type: 'WEBSITE'`-
+    // backfill i en annan modul. Se
+    // brf-bolagsverket-compare.service.integration.spec.ts för den
+    // ursprungliga, helt otidsavgränsade varianten av samma bugg.
     await prisma.source.deleteMany({
-      where: { references: { none: {} }, createdAt: { gte: testRunStartedAt } },
+      where: {
+        type: 'EXTERNAL_API',
+        references: { none: {} },
+        createdAt: { gte: testRunStartedAt },
+      },
     });
     await prisma.$disconnect();
   }, 30000);

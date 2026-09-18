@@ -7,6 +7,7 @@ import {
 } from './config/bolagsverket-config';
 import { BolagsverketClientService } from './bolagsverket-client.service';
 import { BOLAGSVERKET_CLIENT } from './bolagsverket-client.token';
+import { BolagsverketDocumentSourceService } from './documents/bolagsverket-document-source.service';
 import { BrfBolagsverketCompareService } from './compare/brf-bolagsverket-compare.service';
 import { BrfBolagsverketController } from './compare/brf-bolagsverket.controller';
 import { BrfBolagsverketApplyService } from './apply/brf-bolagsverket-apply.service';
@@ -42,6 +43,8 @@ import { BolagsverketAddressSharingService } from './snapshot/shared-address';
     BolagsverketStatusController,
   ],
   providers: [
+    // BRF-110: dokumentkällan (bakom BOLAGSVERKET_DOCUMENT_DISCOVERY_ENABLED).
+    BolagsverketDocumentSourceService,
     BolagsverketDocumentListProvider,
     BrfBolagsverketImportService,
     BrfBolagsverketCompareService,
@@ -67,7 +70,11 @@ import { BolagsverketAddressSharingService } from './snapshot/shared-address';
   // återanvända SAMMA klient/rate limiter/OAuth-cache istället för att
   // duplicera en egen Bolagsverket-integration (§7 i sprintuppdraget).
   exports: [
+    BolagsverketDocumentSourceService,
     BolagsverketDocumentListProvider,
+    // BRF-100: Deep Check ORKESTRERAR denna tjänst i stället för att
+    // implementera en egen Bolagsverket-jämförelse.
+    BrfBolagsverketCompareService,
     BOLAGSVERKET_CLIENT,
     BOLAGSVERKET_CONFIG,
   ],

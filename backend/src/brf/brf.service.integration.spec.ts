@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { BrfService } from './brf.service';
+import { BrfCompletenessService } from './brf-completeness.service';
 
 /**
  * Integrationstest mot dev-databasen (BRF-005D, krav #11) - verifierar att
@@ -22,7 +23,7 @@ describe('BrfService.list() - sökning (integrationstest mot dev-databasen)', ()
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.$connect();
-    service = new BrfService(prisma);
+    service = new BrfService(prisma, new BrfCompletenessService(prisma));
 
     const brf = await prisma.brf.create({
       data: {
